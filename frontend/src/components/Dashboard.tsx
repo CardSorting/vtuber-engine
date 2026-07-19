@@ -218,6 +218,11 @@ export const Dashboard: React.FC = () => {
 
   // Settings & Connection States
   const [connectionMode, setConnectionMode] = useState<'mock' | 'live'>('mock');
+
+  const enableMicLipSyncRef = useRef(false);
+  const connectionModeRef = useRef<'mock' | 'live'>('mock');
+  useEffect(() => { enableMicLipSyncRef.current = enableMicLipSync; }, [enableMicLipSync]);
+  useEffect(() => { connectionModeRef.current = connectionMode; }, [connectionMode]);
   const [activeTheme, setActiveTheme] = useState<'pink-cyan' | 'hacker-green' | 'solar-amber' | 'ocean-blue'>('pink-cyan');
   const [backendStatus, setBackendStatus] = useState({
     connected: false,
@@ -630,7 +635,7 @@ export const Dashboard: React.FC = () => {
       socketRef.current.send(JSON.stringify({
         type: 'chat',
         message: text,
-        mode: connectionMode
+        mode: connectionModeRef.current
       }));
     } else {
       setChatLog(prev => [...prev, { sender: 'gemma', text: "[Offline] Could not connect to backend engine." }]);
@@ -643,7 +648,7 @@ export const Dashboard: React.FC = () => {
       socketRef.current.send(JSON.stringify({
         type: 'chat',
         message: "Genera il prossimo monologo di Gemma. Parla del tuo mondo o di ricette magiche.",
-        mode: connectionMode
+        mode: connectionModeRef.current
       }));
     } else {
       addSysLog("[SYS] Offline: simulating ambient daydream thought...");
@@ -795,7 +800,7 @@ export const Dashboard: React.FC = () => {
           sendRigEvent({ type: 'isSpeaking', value: false });
           addSysLog("[NEURAL] Monologue stream completed.");
           
-          if (!enableTTS) {
+          if (!enableTTSRef.current) {
             resetDaydreamTimer();
             if (bubbleTimeoutRef.current) clearTimeout(bubbleTimeoutRef.current);
             bubbleTimeoutRef.current = setTimeout(() => {
@@ -812,7 +817,7 @@ export const Dashboard: React.FC = () => {
             sendRigEvent({ type: 'text', content: next });
             return next;
           });
-          if (enableTTS) {
+          if (enableTTSRef.current) {
             ttsBufferRef.current += content;
             // Split on sentence boundary indicators
             const boundaryRegex = /([.?!;\n]+)/g;
@@ -834,7 +839,7 @@ export const Dashboard: React.FC = () => {
           } else {
             harnessRef.current.isSpeaking = true;
             sendRigEvent({ type: 'isSpeaking', value: true });
-            if (content && !enableMicLipSync) {
+            if (content && !enableMicLipSyncRef.current) {
               const vowelMatch = content.match(/[aeiouy]/i);
               const phoneme = vowelMatch ? vowelMatch[0] : content[content.length - 1];
               harnessRef.current.speakPhoneme(phoneme);
@@ -867,7 +872,7 @@ export const Dashboard: React.FC = () => {
           break;
 
         case 'done':
-          if (enableTTS) {
+          if (enableTTSRef.current) {
             if (ttsBufferRef.current.trim()) {
               ttsQueueRef.current.push(ttsBufferRef.current.trim());
               ttsBufferRef.current = '';
@@ -1304,7 +1309,7 @@ export const Dashboard: React.FC = () => {
       socketRef.current.send(JSON.stringify({
         type: 'chat',
         message: chatInput,
-        mode: connectionMode
+        mode: connectionModeRef.current
       }));
     } else {
       setChatLog(prev => [...prev, { sender: 'gemma', text: "[Offline] Could not connect to backend engine." }]);
@@ -1734,7 +1739,7 @@ export const Dashboard: React.FC = () => {
             ))}
 
             {/* Holographic Thought Bubble */}
-            {(thoughtDelta || latestThought || currentSpeech) && (
+            {(thoughtDelta || currentSpeech || latestThought) && (
               <div 
                 className="thought-bubble speech-overlay glass-panel animation-fade" 
                 style={{
@@ -1778,7 +1783,7 @@ export const Dashboard: React.FC = () => {
                 }} />
 
                 <p style={{ margin: 0, fontStyle: 'italic' }}>
-                  {thoughtDelta || latestThought || currentSpeech}
+                  {thoughtDelta || currentSpeech || latestThought}
                   <span className="speech-cursor" />
                 </p>
                 
