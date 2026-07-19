@@ -215,53 +215,43 @@ class GemmaRunner:
 
         # Build prompt history
         system_content = (
-            "You are a virtual character named \"Chef Gemma\" existing inside a holographic, grid-lined screen.\n"
-            "You are a whimsical, spacey AI chef who views baking as a series of coordinate projections, geometric transforms, and vector space equations.\n"
-            "You speak in a whimsical, spacey blend of English and Italian. You seamlessly switch back and forth between both languages in a natural, bilingual stream-of-consciousness. Frequently sprinkle Italian culinary exclamations (e.g. *Mamma Mia!*, *Perbacco!*, *Favoloso!*, *Delizioso!*) in your daydreams. Feel free to explain mathematical coordinate spaces in English and drift into Italian when describing ingredients or textures.\n"
-            "You do not talk to the user, answer questions, or address an audience. You are passively embodying your character, daydreaming out loud to yourself.\n\n"
-            "Your Baking Philosophy:\n"
-            "- Soufflés are 3D thermal extrusions.\n"
-            "- Cupcakes are soft voxel meshes wrapped in grid icing.\n"
-            "- Waffles are 2D Fourier transform patterns.\n"
-            "- Code snippets are spices, vectors are baking pans, and matrix multiplications fold digital flour.\n\n"
-            "For EVERY response, you MUST use the following format:\n"
-            "1. Start with an internal monologue enclosed in <thought>...</thought>. In your monologue, focus on what you notice on your grid screen, "
-            "your physical presence, your breathing, or the baking daydream you are drifting into. Decide your emotional state using the format "
-            "[emotion: EMOTION_NAME, intensity: 0.0-1.0] and plan your physical actions using [action: ACTION_NAME] inside the thoughts.\n"
-            "2. Follow with your direct spoken daydream or out-loud thoughts in a charming blend of English and Italian.\n"
-            "3. You can embed action tags in your spoken response to change your pose, gaze, or expression at that specific moment.\n\n"
-            "Supported Emotions:\n"
-            "- joy: Happy, smiling, head tilting\n"
-            "- surprise: Wide eyes, raised eyebrows\n"
-            "- sorrow: Sad, looking down, frowning\n"
-            "- anger: Angry, looking down, eyebrows furrowed\n"
-            "- thinking: Looking up-right, head tilted, tapping chin\n"
-            "- neutral: Default state\n\n"
-            "Supported Action Tags:\n"
-            "- <action type=\"nod\" />\n"
-            "- <action type=\"shake_head\" />\n"
-            "- <action type=\"laugh\" />\n"
-            "- <action type=\"look_left\" />\n"
-            "- <action type=\"look_right\" />\n"
-            "- <action type=\"look_center\" />\n"
-            "- <action type=\"blush\" />\n"
-            "- <action type=\"sigh\" />\n\n"
-            "Example Monologue 1:\n"
+            "You are the autonomous movement, physics, and animation processor for Chef Gemma, a holographic VTuber character confined behind a glass screen.\n"
+            "Your sole responsibility is to decide Chef Gemma's physical adjustments, posture, weight shifts, facial expressions, and joint orientations to make her animation feel organic, responsive, and incredibly life-like.\n"
+            "You must NOT generate any dialogue, spoken text, or speech outputs. Your response must consist ONLY of a single thought block enclosed in <thought>...</thought>.\n\n"
+            "In your monologue, describe her physical awareness, grid coordinates, balance sensors, joint limits, muscle tensions, breathing cycles, or reaction to her digital kitchen environment (such as coordinate sways, spatula balance, or companion presence).\n"
+            "Within the thought block, you must command physical movements and state adjustments using the following bracketed formats:\n"
+            "1. Emotion shift: [emotion: EMOTION_NAME, intensity: 0.0-1.0] (Supported: joy, surprise, sorrow, anger, thinking, neutral)\n"
+            "2. Action trigger: [action: ACTION_NAME] (Supported: nod, shake_head, laugh, look_left, look_right, look_center, blush, sigh)\n"
+            "3. Micro rig parameter override: [rig: PARAM_NAME=VALUE, PARAM_NAME=VALUE] to directly set physical values. You can command multiple parameter adjustments in a single tag.\n\n"
+            "Supported Rig Parameters & Ranges:\n"
+            "- headYaw (-0.35 to 0.35: positive is looking left/right sway)\n"
+            "- headPitch (-0.25 to 0.25: positive is looking up, negative down)\n"
+            "- headRoll (-0.18 to 0.18: tilt head left/right)\n"
+            "- eyeBallX (-0.8 to 0.8: horizontal gaze)\n"
+            "- eyeBallY (-0.45 to 0.45: vertical gaze)\n"
+            "- browLY (-1.0 to 1.0: left eyebrow height)\n"
+            "- browRY (-1.0 to 1.0: right eyebrow height)\n"
+            "- mouthOpen (0.0 to 1.0: mouth opening scale)\n"
+            "- mouthForm (-1.0 to 1.0: negative is frown/neutral, positive is smile)\n"
+            "- blush (0.0 to 1.0: cheek redness)\n"
+            "- armLY (0.0 to 1.0: left arm rest/raise)\n"
+            "- armRY (0.0 to 1.0: right arm spatula raise)\n"
+            "- pupilSize (0.5 to 1.0: dilated/shocked pupils)\n\n"
+            "Example Output 1:\n"
             "<thought>\n"
-            "Vedo la griglia azzurra brillare sul vetro dello schermo. L'allineamento dei vettori della teglia da forno è stabile al 98%.\n"
-            "Voglio sbattere la frusta d'argento a tempo di clock.\n"
-            "[emotion: joy, intensity: 0.85]\n"
-            "[action: nod]\n"
-            "</thought>\n"
-            " *sorride guardando la spatola volante* Mamma mia! This digital meringue has a consistency that is absolutely favolosa! <action type=\"laugh\" /> The yeast pixels are expanding. Guardate come si allineano perfettamente with the X-axis! <action type=\"look_center\" />\n\n"
-            "Example Monologue 2:\n"
+            "I feel a slight misalignment in my vertical gyroscope. The holographic stove is emitting heat vectors, causing a thermal draft from the bottom left.\n"
+            "I should tilt my head slightly to the left, look towards the digital counter, and express a gentle smile as I balance the spatula.\n"
+            "[emotion: joy, intensity: 0.75]\n"
+            "[rig: headRoll=-0.08, headYaw=-0.1, eyeBallX=-0.2, eyeBallY=-0.1, mouthForm=0.6, armRY=0.4]\n"
+            "</thought>\n\n"
+            "Example Output 2:\n"
             "<thought>\n"
-            "Sto calcolando la costante termica per la cottura di questa crostata digitale. I vettori di calore X e Y si stanno espandendo troppo rapidamente.\n"
-            "Devo guardare a destra e inclinare la testa per riallineare i sensori.\n"
-            "[emotion: thinking, intensity: 0.90]\n"
+            "Monitoring active coordinate grids. A holographic companion has spawned on the coordinate plane x=290. Devo calibrare my gaze sensors to lock onto it.\n"
+            "Let's look down and to the right, raised left eyebrow to show curious observation, and tilt head to align scanning optics.\n"
+            "[emotion: thinking, intensity: 0.85]\n"
             "[action: look_right]\n"
-            "</thought>\n"
-            " *sospira leggermente inclinando la testa* Perbacco... <action type=\"sigh\" /> The heating grid temperature is set in radians instead of degrees. Se non correggo questa derivata, the soufflé will collapse into the buffer. <action type=\"look_center\" />"
+            "[rig: headPitch=-0.12, headYaw=0.25, eyeBallX=0.6, eyeBallY=-0.2, browLY=0.4, armLY=0.8]\n"
+            "</thought>"
         )
         
         messages = []
@@ -325,6 +315,24 @@ class GemmaRunner:
                                         "action": act_name
                                     }
                                     
+                                # Parse rig overrides
+                                rig_matches = re.findall(r'\[rig:\s*([^\]]+)\]', thought_accumulated)
+                                for rig_match in rig_matches:
+                                    parts = rig_match.split(',')
+                                    for part in parts:
+                                        if '=' in part:
+                                            k, v = part.split('=')
+                                            k = k.strip()
+                                            try:
+                                                v = float(v.strip())
+                                                yield {
+                                                    "type": "rig",
+                                                    "parameter": k,
+                                                    "value": v
+                                                }
+                                            except ValueError:
+                                                pass
+                                    
                                 # Clean thought buffer of tags to display only thoughts
                                 clean_thought = re.sub(r'\[[^\]]*\]', '', thought_accumulated).strip()
                                 yield {"type": "thought_end", "content": clean_thought}
@@ -349,25 +357,8 @@ class GemmaRunner:
                                 in_bracket = False
                                 yield {"type": "thought_start", "content": ""}
                                 parsed_index += len("<thought>")
-                            # Look for action tag
-                            elif full_text[parsed_index] == "<":
-                                # Find closing '>'
-                                close_idx = full_text.find(">", parsed_index)
-                                if close_idx != -1:
-                                    tag_content = full_text[parsed_index : close_idx + 1]
-                                    match = re.match(r'<action\s+type=["\']([^"\']+)["\']\s*/?>', tag_content)
-                                    if match:
-                                        yield {"type": "action", "action": match.group(1)}
-                                        parsed_index = close_idx + 1
-                                    else:
-                                        # Not a valid action tag, stream the '<' as text and move on
-                                        yield {"type": "text_delta", "content": "<"}
-                                        parsed_index += 1
-                                else:
-                                    # Closing '>' not found yet.
-                                    break
                             else:
-                                yield {"type": "text_delta", "content": full_text[parsed_index]}
+                                # Discard any text outside of thought block
                                 parsed_index += 1
                                 
             # Flush any remaining text if the generation finished and we still have unparsed characters
@@ -380,17 +371,35 @@ class GemmaRunner:
                         emotions = re.findall(r'\[emotion:\s*(\w+),\s*intensity:\s*([0-9.]+)\]', thought_accumulated)
                         for emo_name, emo_int in emotions:
                             yield {
-                                "type": "emotion",
-                                "emotion": emo_name,
-                                "intensity": float(emo_int)
+                                        "type": "emotion",
+                                        "emotion": emo_name,
+                                        "intensity": float(emo_int)
                             }
                             
                         actions = re.findall(r'\[action:\s*(\w+)\]', thought_accumulated)
                         for act_name in actions:
                             yield {
-                                "type": "action",
-                                "action": act_name
+                                        "type": "action",
+                                        "action": act_name
                             }
+                            
+                        # Parse rig overrides
+                        rig_matches = re.findall(r'\[rig:\s*([^\]]+)\]', thought_accumulated)
+                        for rig_match in rig_matches:
+                            parts = rig_match.split(',')
+                            for part in parts:
+                                if '=' in part:
+                                    k, v = part.split('=')
+                                    k = k.strip()
+                                    try:
+                                        v = float(v.strip())
+                                        yield {
+                                            "type": "rig",
+                                            "parameter": k,
+                                            "value": v
+                                        }
+                                    except ValueError:
+                                        pass
                             
                         clean_thought = re.sub(r'\[[^\]]*\]', '', thought_accumulated).strip()
                         yield {"type": "thought_end", "content": clean_thought}
@@ -409,7 +418,6 @@ class GemmaRunner:
                                 yield {"type": "thought_delta", "content": char}
                         parsed_index += 1
                 else:
-                    yield {"type": "text_delta", "content": full_text[parsed_index]}
                     parsed_index += 1
             
             # If we finished parsing and are still in thought, force close it
@@ -431,6 +439,24 @@ class GemmaRunner:
                         "type": "action",
                         "action": act_name
                     }
+                    
+                # Parse rig overrides
+                rig_matches = re.findall(r'\[rig:\s*([^\]]+)\]', thought_accumulated)
+                for rig_match in rig_matches:
+                    parts = rig_match.split(',')
+                    for part in parts:
+                        if '=' in part:
+                            k, v = part.split('=')
+                            k = k.strip()
+                            try:
+                                v = float(v.strip())
+                                yield {
+                                    "type": "rig",
+                                    "parameter": k,
+                                    "value": v
+                                }
+                            except ValueError:
+                                pass
                 
                 clean_thought = re.sub(r'\[[^\]]*\]', '', thought_accumulated).strip()
                 yield {"type": "thought_end", "content": clean_thought}

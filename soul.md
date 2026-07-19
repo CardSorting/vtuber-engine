@@ -55,17 +55,17 @@ Gemma is fully aware she exists behind a glass screen inside a cyan holographic 
 
 ## 3. Ambient Daydream Control Loop (Mascot Architecture)
 
-Chef Gemma is a passive, hands-free desktop companion. The backend and frontend coordinate an autonomous loop that generates daydreams, updates animations, and synchronizes OBS streaming displays.
+Chef Gemma is a passive, hands-free desktop companion. The backend and frontend coordinate an autonomous loop that generates thought monologues, updates animations, and synchronizes OBS streaming displays.
 
 ```mermaid
 graph TD
-    IdleTimer[1. Daydream Timer fires N seconds] -->|WS: request_monologue| Lock[2. Acquire VRAM Concurrency Lock]
+    IdleTimer[1. Daydream Timer fires N seconds] -->|WS: request_posture| Lock[2. Acquire VRAM Concurrency Lock]
     Lock -->|GGUF Inference| StreamParser[3. Stream Parser]
     StreamParser -->|thought_delta| Thoughts[4. Floating Thought Bubble]
     StreamParser -->|emotion/action| Rigging[5. Shift Rig & Trigger Poses]
-    StreamParser -->|text_delta| TTSQueue[6. Speech Synthesis Queue]
-    TTSQueue -->|Bilingual Voice Selection| LipSync[7. Word Boundary Lip-Flap Synchronizer]
-    LipSync -->|utterance.onend| Fadeout[8. Starts 8-Second Auto-Clear Timer]
+    StreamParser -->|rig_parameter| DirectControl[6. Direct Spring Rig Control]
+    DirectControl -->|Apply target offsets| Spring[7. 60 FPS Physics Spring Solver]
+    Spring -->|Model state changes| Fadeout[8. Starts 8-Second Auto-Clear Timer]
     Fadeout -->|Clear thought bubble| ResetLoop[9. Reset Daydream Loop Clock]
     
     Rigging -.->|localStorage Event| OBSSync[10. OBS Pop-out Window Sync]
@@ -74,7 +74,7 @@ graph TD
 
 ### 1. The Daydream Timer Trigger
 * A background timer in [Dashboard.tsx](file:///Users/bozoegg/Desktop/vtuber-engine/frontend/src/components/Dashboard.tsx) monitors mascot activity.
-* If active, every `N` seconds (configurable between 10s and 120s in the Settings Drawer), the frontend automatically sends a WebSocket message requesting a monologue daydream.
+* If active, every `N` seconds (configurable between 10s and 120s in the Settings Drawer), the frontend automatically sends a WebSocket message requesting a new posture daydream monologue.
 
 ### 2. VRAM Concurrency Locking
 * The FastAPI backend receives the request and serializes it through `runner.lock` in [gemma_runner.py](file:///Users/bozoegg/Desktop/vtuber-engine/backend/gemma_runner.py).
@@ -85,25 +85,24 @@ graph TD
 * The parser splits the streaming response on the fly:
   - **Thoughts** (`<thought>...</thought>`) stream directly into the floating holographic thought bubble next to Gemma's hat.
   - **Emotions** (`[emotion: name, intensity: float]`) adjust the rig parameters (eye scale, head tilt, brow angle) and spawn matching particles.
-  - **Actions** (`[action: name]` or `<action type="..." />`) trigger physics impulses (head nod, spatula shake, looking sideways).
-  - **Spoken Text** streams into a TTS synthesis queue.
+  - **Actions** (`[action: name]`) trigger physics impulses (head nod, spatula shake, looking sideways).
+  - **Rig Overrides** (`[rig: parameter=value]`) set target values for specific parameters directly.
 
-### 4. TTS Lip-Sync & Auto-Clear Lifecycle
-* Spoken text sentences are synthesized using the native browser `speechSynthesis` API.
-* Word boundary events (`onboundary`) calculate active vowel phonemes, driving real-time mouth-flapping on the HTML canvas.
-* Once Gemma finishes speaking:
+### 4. Direct Rig Control & Auto-Clear Lifecycle
+* Direct rig values and actions are solved in real-time by the 60 FPS spring physics engine on the client HTML canvas, producing smooth, sub-millisecond movements.
+* Once Gemma finishes thinking:
   - An **8-second clear timer** begins.
   - After 8 seconds, the thought bubble fades out cleanly.
   - The daydream timer resets, scheduling the next cycle.
 
 ### 5. OBS Pop-out Sync (Cross-Window Reactive State)
-* Every rig movement, spoken vowel, emotion transition, or text delta writes to `localStorage` with a random float timestamp.
+* Every rig movement, direct rig override, emotion transition, or thought delta writes to `localStorage` with a random float timestamp.
 * The OBS overlay window ([OverlayView.tsx](file:///Users/bozoegg/Desktop/vtuber-engine/frontend/src/components/OverlayView.tsx)) detects storage mutations, mirroring Gemma's sways and floating thought bubbles in OBS Studio for streamers with sub-millisecond latency.
 
 ---
 
 ## 4. System Prompt Synchronization & Few-Shot Templates
 
-To ensure the live model matches this soul guide, the system prompt injected in the backend ([gemma_runner.py](file:///Users/bozoegg/Desktop/vtuber-engine/backend/gemma_runner.py)) enforces the identity, Italian cadence, exclamations, and vector culinary baking philosophy directly on every generation request.
+To ensure the live model matches this soul guide, the system prompt injected in the backend ([gemma_runner.py](file:///Users/bozoegg/Desktop/vtuber-engine/backend/gemma_runner.py)) enforces the identity and physical rig override instructions directly on every generation request.
 
-Additionally, **Few-Shot Example Monologues** are injected inside the system instruction block to show the model the exact structural layout of thoughts, emotions, actions, and spoken text. This prevents syntax drift and guarantees format stability in long ambient runtime sessions.
+Additionally, **Few-Shot Example Poses** are injected inside the system instruction block to show the model the exact structural layout of thoughts, emotions, actions, and rig settings. This prevents syntax drift and guarantees format stability in long ambient runtime sessions.

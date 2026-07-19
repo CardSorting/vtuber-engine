@@ -7,9 +7,37 @@ from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from gemma_runner import GemmaRunner
 
+# Instantiate the model runner
+runner = GemmaRunner()
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Startup: do nothing
+    # Startup: Automatically check for saved HF token and trigger background loading
+    token = None
+    
+    # 1. Check environment
+    import os
+    if "HF_TOKEN" in os.environ:
+        token = os.environ["HF_TOKEN"]
+        print("Found HF_TOKEN in environment variables.")
+        
+    # 2. Check local token.txt
+    token_file_path = os.path.join(os.path.dirname(__file__), "token.txt")
+    if not token and os.path.exists(token_file_path):
+        try:
+            with open(token_file_path, "r") as f:
+                token = f.read().strip()
+                if token:
+                    print("Found saved HF token in token.txt.")
+                else:
+                    token = None
+        except Exception as e:
+            print(f"Error reading saved token: {e}")
+            
+    # Trigger model load in the background at startup
+    print("Auto-triggering Gemma model load at startup...")
+    runner.load_model_async(hf_token=token)
+    
     yield
     # Shutdown: clean up model references and clear cache
     print("Shutting down backend, cleaning up GPU memory...")
@@ -31,8 +59,6 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Instantiate the model runner
-runner = GemmaRunner()
 
 # Async lock to serialize GPU inference requests
 inference_lock = asyncio.Lock()
@@ -102,7 +128,7 @@ async def websocket_endpoint(websocket: WebSocket):
             message = json.loads(data)
             msg_type = message.get("type")
             
-            if msg_type == "chat":
+            if msg_type in ("chat", "animate"):
                 prompt = message.get("message", "")
                 
                 print(f"Received prompt: {prompt}")
@@ -122,12 +148,15 @@ async def websocket_endpoint(websocket: WebSocket):
                         generator = runner.generate_stream(prompt, history, cancel_event)
                         async for chunk in async_generator_wrapper(generator, cancel_event):
                             await websocket.send_json(chunk)
-                            if chunk["type"] == "text_delta":
+                            if chunk["type"] == "thought_delta":
                                 full_response_text += chunk["content"]
+                            elif chunk["type"] == "thought_end":
+                                if chunk.get("content"):
+                                    full_response_text = chunk["content"]
                                 
                     # Save context in history
                     history.append({"role": "user", "content": prompt})
-                    history.append({"role": "model", "content": full_response_text})
+                    history.append({"role": "model", "content": f"<thought>{full_response_text}</thought>"})
                     
                     # Notify generation is done
                     await websocket.send_json({"type": "done"})
@@ -148,6 +177,17 @@ async def websocket_endpoint(websocket: WebSocket):
             elif msg_type == "load_model":
                 token = message.get("token", None)
                 print(f"Triggering model load...")
+                
+                # Save token to local token.txt so it persists across restarts
+                if token:
+                    try:
+                        import os
+                        token_file_path = os.path.join(os.path.dirname(__file__), "token.txt")
+                        with open(token_file_path, "w") as f:
+                            f.write(token.strip())
+                        print("Saved Hugging Face token persistently to token.txt")
+                    except Exception as save_err:
+                        print(f"Failed to save token to file: {save_err}")
                 
                 def on_progress(progress_val, status_msg):
                     # We send progress updates back to the WebSocket client

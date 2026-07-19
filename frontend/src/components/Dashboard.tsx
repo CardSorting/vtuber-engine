@@ -4,14 +4,9 @@ import type { RigParameters } from '../harness/AnimationHarness';
 import { ChefCharacter } from './chef/ChefCharacter';
 import type { Creature } from './chef/ChefCharacter';
 import { 
-  Send, Settings, Activity, Brain, Radio, 
-  Cpu, Sliders, RefreshCw, Terminal, Mic, MicOff, ExternalLink
+  Settings, Brain, Radio, 
+  Cpu, Sliders, RefreshCw, Terminal, ExternalLink
 } from 'lucide-react';
-
-interface ChatMessage {
-  sender: 'user' | 'gemma';
-  text: string;
-}
 
 interface Particle {
   id: number;
@@ -131,7 +126,6 @@ export const Dashboard: React.FC = () => {
   const prevTimeRef = useRef<number | null>(null);
   const socketRef = useRef<WebSocket | null>(null);
   const reconnectTimeoutRef = useRef<any>(null);
-  const chatEndRef = useRef<HTMLDivElement | null>(null);
   const logScrollerRef = useRef<HTMLDivElement | null>(null);
 
   // Drag tracking refs
@@ -139,50 +133,11 @@ export const Dashboard: React.FC = () => {
   const dragStartRef = useRef({ x: 0, y: 0 });
   const lastMousePosRef = useRef({ x: 0, y: 0, time: 0 });
 
-  // Rate limiter for logging
-  const lastPhonemeLogTime = useRef(0);
-
   // Audio mic tracking refs (Worldclass Microphone Lip Sync addition)
   const audioContextRef = useRef<AudioContext | null>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const audioBufferRef = useRef<any>(null);
-
-  // Speech Synthesis (TTS) refs and states
-  const ttsQueueRef = useRef<string[]>([]);
-  const ttsBufferRef = useRef<string>('');
-  const isSpeakingTtsRef = useRef<boolean>(false);
-  const activeUtteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
-  const fallbackSchedulerTimerRef = useRef<any>(null);
-  const nativeBoundariesFiredRef = useRef<boolean>(false);
-  const speechStartTimeRef = useRef<number>(0);
-
-  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
-  const [enableTTS, setEnableTTS] = useState(true);
-  const [selectedVoiceName, setSelectedVoiceName] = useState('');
-  const [ttsRate, setTtsRate] = useState(1.0);
-
-  const enableTTSRef = useRef(true);
-  const selectedVoiceNameRef = useRef('');
-  const ttsRateRef = useRef(1.0);
-
-  useEffect(() => { enableTTSRef.current = enableTTS; }, [enableTTS]);
-  useEffect(() => { selectedVoiceNameRef.current = selectedVoiceName; }, [selectedVoiceName]);
-  useEffect(() => { ttsRateRef.current = ttsRate; }, [ttsRate]);
-
-  // Speech Recognition (STT) refs and states
-  const [isListening, setIsListening] = useState(false);
-  const [voiceModeActive, setVoiceModeActive] = useState(false);
-  const [interimSpeech, setInterimSpeech] = useState('');
-
-  const recognitionRef = useRef<any>(null);
-  const silenceTimeoutRef = useRef<any>(null);
-
-  const voiceModeActiveRef = useRef(false);
-  const isListeningRef = useRef(false);
-
-  useEffect(() => { voiceModeActiveRef.current = voiceModeActive; }, [voiceModeActive]);
-  useEffect(() => { isListeningRef.current = isListening; }, [isListening]);
 
   // Ambient Daydream Loop refs and states
   const [enableDaydreamLoop, setEnableDaydreamLoop] = useState(true);
@@ -203,13 +158,8 @@ export const Dashboard: React.FC = () => {
   const [activeCreature, setActiveCreature] = useState<Creature | null>(null);
 
   // App UI States
-  const [chatInput, setChatInput] = useState('');
-  const [chatLog, setChatLog] = useState<ChatMessage[]>([
-    { sender: 'gemma', text: "Mmmm... the holographic oven is heating up so nicely. *sighs* Daydreaming about floating cupcakes and math grids... what should we explore today?" }
-  ]);
   const [thoughtDelta, setThoughtDelta] = useState('');
   const [latestThought, setLatestThought] = useState<string>('Daydream loop initialized. Embodying Chef Gemma.');
-  const [currentSpeech, setCurrentSpeech] = useState('');
   const [showSkeleton, setShowSkeleton] = useState(false);
   const [showGrid, setShowGrid] = useState(true);
   const [manualOverride, setManualOverride] = useState(false);
@@ -275,392 +225,24 @@ export const Dashboard: React.FC = () => {
     });
   };
 
-  const loadVoices = () => {
-    if (typeof window !== 'undefined' && window.speechSynthesis) {
-      const allVoices = window.speechSynthesis.getVoices();
-      setVoices(allVoices);
-      
-      setSelectedVoiceName(current => {
-        if (current) return current;
-        
-        // Match google italiano (case-insensitive)
-        const googleItalian = allVoices.find(v => 
-          v.name.toLowerCase().includes('google') && 
-          (v.lang.toLowerCase().startsWith('it') || v.name.toLowerCase().includes('italiano'))
-        );
-        if (googleItalian) return googleItalian.name;
-        
-        // Match any system Italian voice
-        const anyItalian = allVoices.find(v => 
-          v.lang.toLowerCase().startsWith('it') || 
-          v.name.toLowerCase().includes('italiano') ||
-          v.name.toLowerCase().includes('italian')
-        );
-        if (anyItalian) return anyItalian.name;
-
-        // Match google english (case-insensitive)
-        const googleEnglish = allVoices.find(v => 
-          v.name.toLowerCase().includes('google') && 
-          v.lang.toLowerCase().startsWith('en')
-        );
-        if (googleEnglish) return googleEnglish.name;
-        
-        // Match any system English voice
-        const anyEnglish = allVoices.find(v => 
-          v.lang.toLowerCase().startsWith('en')
-        );
-        if (anyEnglish) return anyEnglish.name;
-        
-        // Fallback to default
-        const defaultVoice = allVoices.find(v => v.default) || allVoices[0];
-        return defaultVoice ? defaultVoice.name : '';
-      });
-    }
-  };
-
-  useEffect(() => {
-    loadVoices();
-    if (typeof window !== 'undefined' && window.speechSynthesis) {
-      window.speechSynthesis.onvoiceschanged = loadVoices;
-    }
-  }, []);
-
-  const speakNextSentence = () => {
-    if (!enableTTSRef.current || typeof window === 'undefined' || !window.speechSynthesis) {
-      return;
-    }
-    
-    if (isSpeakingTtsRef.current) return;
-    
-    if (ttsQueueRef.current.length === 0) {
-      return;
-    }
-    
-    const sentence = ttsQueueRef.current.shift();
-    if (!sentence) return;
-    
-    isSpeakingTtsRef.current = true;
-    harnessRef.current.isSpeaking = true;
-    
-    const utterance = new SpeechSynthesisUtterance(sentence);
-    activeUtteranceRef.current = utterance;
-    utterance.rate = ttsRateRef.current;
-    
-    if (selectedVoiceNameRef.current) {
-      const allVoices = window.speechSynthesis.getVoices();
-      const selected = allVoices.find(v => v.name === selectedVoiceNameRef.current);
-      if (selected) utterance.voice = selected;
-    }
-
-    // Build fallback word timeline based on average speaking durations
-    const words = sentence.split(/\s+/).filter(w => w.length > 0);
-    let cumulativeTime = 0;
-    const wordTimeline = words.map(w => {
-      const cleaned = w.replace(/[^a-zA-Z]/g, '');
-      const duration = (cleaned.length * 68) / ttsRateRef.current;
-      const startTime = cumulativeTime;
-      cumulativeTime += duration + 45;
-      return { word: cleaned, startTime, duration };
-    });
-
-    const cleanScheduler = () => {
-      if (fallbackSchedulerTimerRef.current) {
-        clearInterval(fallbackSchedulerTimerRef.current);
-        fallbackSchedulerTimerRef.current = null;
-      }
-    };
-    
-    utterance.onstart = () => {
-      sendRigEvent({ type: 'isSpeaking', value: true });
-      nativeBoundariesFiredRef.current = false;
-      speechStartTimeRef.current = performance.now();
-      
-      cleanScheduler();
-      
-      let nextWordIndex = 0;
-      fallbackSchedulerTimerRef.current = setInterval(() => {
-        if (nativeBoundariesFiredRef.current) {
-          cleanScheduler();
-          return;
-        }
-
-        const elapsed = performance.now() - speechStartTimeRef.current;
-        while (nextWordIndex < wordTimeline.length && elapsed >= wordTimeline[nextWordIndex].startTime) {
-          const { word } = wordTimeline[nextWordIndex];
-          if (word) {
-            harnessRef.current.speakWord(word, ttsRateRef.current);
-            sendRigEvent({ type: 'speak', word: word, rate: ttsRateRef.current });
-          }
-          nextWordIndex++;
-        }
-
-        if (nextWordIndex >= wordTimeline.length) {
-          cleanScheduler();
-        }
-      }, 20);
-    };
-
-    utterance.onboundary = (event) => {
-      if (event.name === 'word' && typeof event.charIndex === 'number') {
-        nativeBoundariesFiredRef.current = true;
-        cleanScheduler();
-        
-        const remainingText = sentence.slice(event.charIndex);
-        const match = remainingText.match(/^[a-zA-Z]+/);
-        const currentWord = match ? match[0] : '';
-        if (currentWord) {
-          harnessRef.current.speakWord(currentWord, ttsRateRef.current);
-          sendRigEvent({ type: 'speak', word: currentWord, rate: ttsRateRef.current });
-        }
-      }
-    };
-    
-    utterance.onend = () => {
-      cleanScheduler();
-      activeUtteranceRef.current = null;
-      isSpeakingTtsRef.current = false;
-      if (ttsQueueRef.current.length === 0) {
-        harnessRef.current.isSpeaking = false;
-        sendRigEvent({ type: 'isSpeaking', value: false });
-        resetDaydreamTimer();
-
-        if (bubbleTimeoutRef.current) clearTimeout(bubbleTimeoutRef.current);
-        bubbleTimeoutRef.current = setTimeout(() => {
-          setLatestThought('');
-          sendRigEvent({ type: 'thought_clear' });
-        }, 8000);
-        
-        // Auto-resume user listening loop if voiceMode is active (feedback prevention complete)
-        if (voiceModeActiveRef.current) {
-          setTimeout(() => {
-            if (voiceModeActiveRef.current && !isListeningRef.current) {
-              startListening();
-            }
-          }, 300);
-        }
-      } else {
-        speakNextSentence();
-      }
-    };
-    
-    utterance.onerror = (e) => {
-      cleanScheduler();
-      activeUtteranceRef.current = null;
-      isSpeakingTtsRef.current = false;
-      
-      if (e.error === 'not-allowed') {
-        // Speech synthesis blocked by browser user-gesture policy. Clear queue.
-        ttsQueueRef.current = [];
-        harnessRef.current.isSpeaking = false;
-        sendRigEvent({ type: 'isSpeaking', value: false });
-        resetDaydreamTimer();
-        addSysLog("[SYS] TTS speech synthesis blocked. Click the page to enable audio!");
-        return;
-      }
-      
-      console.error("SpeechSynthesis error:", e);
-      if (ttsQueueRef.current.length === 0) {
-        harnessRef.current.isSpeaking = false;
-        sendRigEvent({ type: 'isSpeaking', value: false });
-        resetDaydreamTimer();
-
-        if (bubbleTimeoutRef.current) clearTimeout(bubbleTimeoutRef.current);
-        bubbleTimeoutRef.current = setTimeout(() => {
-          setLatestThought('');
-          sendRigEvent({ type: 'thought_clear' });
-        }, 8000);
-        
-        // Auto-resume user listening loop if voiceMode is active
-        if (voiceModeActiveRef.current) {
-          setTimeout(() => {
-            if (voiceModeActiveRef.current && !isListeningRef.current) {
-              startListening();
-            }
-          }, 300);
-        }
-      } else {
-        speakNextSentence();
-      }
-    };
-    
-    window.speechSynthesis.speak(utterance);
-  };
-
-  const startListening = () => {
-    if (typeof window === 'undefined') return;
-
-    const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-    if (!SpeechRecognition) {
-      addSysLog("[ERROR] SpeechRecognition API not supported in this browser.");
-      return;
-    }
-
-    if (isListeningRef.current || recognitionRef.current) {
-      return;
-    }
-
-    const recognition = new SpeechRecognition();
-    recognitionRef.current = recognition;
-
-    recognition.continuous = true;
-    recognition.interimResults = true;
-    
-    const currentVoiceObj = voices.find(v => v.name === selectedVoiceNameRef.current);
-    recognition.lang = currentVoiceObj ? currentVoiceObj.lang : 'it-IT';
-
-    recognition.onstart = () => {
-      setIsListening(true);
-      setInterimSpeech('');
-      addSysLog(`[SPEECH] Microphone recording started (lang=${recognition.lang}).`);
-    };
-
-    recognition.onresult = (event: any) => {
-      let finalTranscript = '';
-      let interimTranscript = '';
-
-      for (let i = event.resultIndex; i < event.results.length; ++i) {
-        if (event.results[i].isFinal) {
-          finalTranscript += event.results[i][0].transcript;
-        } else {
-          interimTranscript += event.results[i][0].transcript;
-        }
-      }
-
-      const combined = finalTranscript || interimTranscript;
-      if (combined.trim()) {
-        setInterimSpeech(combined);
-
-        if (silenceTimeoutRef.current) clearTimeout(silenceTimeoutRef.current);
-
-        if (finalTranscript.trim()) {
-          // 1.5s silence gap for stable final transcript
-          silenceTimeoutRef.current = setTimeout(() => {
-            handleVoiceSubmit(finalTranscript.trim());
-          }, 1500);
-        } else {
-          // 3.0s silence gap for interim transcript (slow network/recognition fallbacks)
-          silenceTimeoutRef.current = setTimeout(() => {
-            if (interimTranscript.trim()) {
-              handleVoiceSubmit(interimTranscript.trim());
-            }
-          }, 3000);
-        }
-      }
-    };
-
-    recognition.onerror = (e: any) => {
-      console.error("SpeechRecognition error:", e.error);
-      addSysLog(`[SPEECH] Recognition error: ${e.error}`);
-
-      if (e.error === 'not-allowed') {
-        // Permission denied: disable voice mode instantly to prevent infinite restart prompt loops
-        setVoiceModeActive(false);
-        voiceModeActiveRef.current = false;
-        stopListening();
-        addSysLog("[SYS] Microphone permission was denied. Voice Mode disabled.");
-      }
-    };
-
-    recognition.onend = () => {
-      setIsListening(false);
-      recognitionRef.current = null;
-      setInterimSpeech('');
-      addSysLog("[SPEECH] Microphone recording ended.");
-      
-      setTimeout(() => {
-        if (voiceModeActiveRef.current && !isSpeakingTtsRef.current && !isListeningRef.current) {
-          startListening();
-        }
-      }, 300);
-    };
-
-    try {
-      recognition.start();
-    } catch (err) {
-      console.error("Failed to start SpeechRecognition:", err);
-    }
-  };
-
-  const stopListening = () => {
-    if (silenceTimeoutRef.current) {
-      clearTimeout(silenceTimeoutRef.current);
-      silenceTimeoutRef.current = null;
-    }
-    if (recognitionRef.current) {
-      try {
-        recognitionRef.current.abort();
-      } catch (e) {}
-      recognitionRef.current = null;
-    }
-    setIsListening(false);
-    setInterimSpeech('');
-  };
-
-  const toggleVoiceMode = () => {
-    if (voiceModeActive) {
-      setVoiceModeActive(false);
-      stopListening();
-      addSysLog("[SYS] Conversational voice mode deactivated.");
-    } else {
-      setVoiceModeActive(true);
-      addSysLog("[SYS] Conversational voice mode activated. Start speaking!");
-      
-      if (typeof window !== 'undefined' && window.speechSynthesis) {
-        window.speechSynthesis.cancel();
-      }
-      ttsQueueRef.current = [];
-      ttsBufferRef.current = '';
-      isSpeakingTtsRef.current = false;
-      
-      setTimeout(() => {
-        startListening();
-      }, 200);
-    }
-  };
-
-  const handleVoiceSubmit = (text: string) => {
-    if (!text.trim()) return;
-
-    stopListening();
-
-    setChatLog(prev => [...prev, { sender: 'user', text: text }]);
-    addSysLog(`[SIGNAL] Voice transcription submitted: "${text.slice(0, 20)}..."`);
-    setCurrentSpeech('');
-
-    if (socketRef.current && socketRef.current.readyState === WebSocket.OPEN) {
-      socketRef.current.send(JSON.stringify({
-        type: 'chat',
-        message: text
-      }));
-    } else {
-      setChatLog(prev => [...prev, { sender: 'gemma', text: "[Offline] Could not connect to backend engine." }]);
-    }
-  };
-
   const triggerDaydream = () => {
     if (socketRef.current && socketRef.current.readyState === WebSocket.OPEN) {
-      addSysLog("[SYS] Autonomous daydream loop: prompting monologue...");
+      addSysLog("[SYS] Autonomous daydream loop: triggering posture shift...");
       socketRef.current.send(JSON.stringify({
-        type: 'chat',
-        message: "Genera il prossimo monologo di Gemma. Parla del tuo mondo o di ricette magiche."
+        type: 'animate',
+        message: `Status: Idle in cyber kitchen. Current active companion: ${activeCreature ? activeCreature.type : 'none'}. Generate natural posture shift and visual scan.`
       }));
     } else {
       addSysLog("[SYS] Offline: simulating ambient daydream thought...");
       const mockThoughts = [
-        "Daydreaming about grid-lined floating cupcakes... Mamma mia, they look delicious!",
-        "Evaluating the mathematical geometry of a pixel pancake... Perbacco, a perfect matrix!",
-        "If a soufflé rises in 4D space, does it collapse on projection? Favoloso calculations!",
-        "Spices are just codes with different hash functions... Delizioso database!"
+        "Calibrating micro-yaw sensors. The coordinate grid has a minor alignment drift on the Z-axis.",
+        "Evaluating structural load on the counter workspace. Balancing the silver spatula at angle 0.15 rad.",
+        "Monitoring holographic stove temperature. Applying spring recoil adjustments to keep posture balanced.",
+        "Scanning vector flour distribution. Re-adjusting gaze to tracking coordinates."
       ];
       const randomThought = mockThoughts[Math.floor(Math.random() * mockThoughts.length)];
       setThoughtDelta(randomThought);
       sendRigEvent({ type: 'text', content: randomThought });
-      
-      // Speak the offline fallback thought if TTS is enabled
-      if (enableTTSRef.current) {
-        ttsQueueRef.current.push(randomThought);
-        speakNextSentence();
-      }
       
       if (bubbleTimeoutRef.current) clearTimeout(bubbleTimeoutRef.current);
       bubbleTimeoutRef.current = setTimeout(() => {
@@ -680,11 +262,7 @@ export const Dashboard: React.FC = () => {
     if (!enableDaydreamLoopRef.current) return;
     
     daydreamTimerRef.current = setTimeout(() => {
-      if (
-        enableDaydreamLoopRef.current &&
-        !isSpeakingTtsRef.current &&
-        ttsQueueRef.current.length === 0
-      ) {
+      if (enableDaydreamLoopRef.current) {
         triggerDaydream();
       }
     }, daydreamIntervalRef.current * 1000);
@@ -757,7 +335,6 @@ export const Dashboard: React.FC = () => {
           break;
 
         case 'thought_start':
-          stopListening();
           if (daydreamTimerRef.current) {
             clearTimeout(daydreamTimerRef.current);
             daydreamTimerRef.current = null;
@@ -783,67 +360,20 @@ export const Dashboard: React.FC = () => {
 
         case 'thought_end':
           setLatestThought(msg.content || thoughtDelta);
-          setCurrentSpeech('');
-          ttsQueueRef.current = [];
-          ttsBufferRef.current = '';
-          isSpeakingTtsRef.current = false;
-          sendRigEvent({ type: 'isSpeaking', value: false });
           addSysLog("[NEURAL] Monologue stream completed.");
-          
-          if (!enableTTSRef.current) {
-            resetDaydreamTimer();
-            if (bubbleTimeoutRef.current) clearTimeout(bubbleTimeoutRef.current);
-            bubbleTimeoutRef.current = setTimeout(() => {
-              setLatestThought('');
-              sendRigEvent({ type: 'thought_clear' });
-            }, 8000);
-          }
+          resetDaydreamTimer();
+          if (bubbleTimeoutRef.current) clearTimeout(bubbleTimeoutRef.current);
+          bubbleTimeoutRef.current = setTimeout(() => {
+            setLatestThought('');
+            sendRigEvent({ type: 'thought_clear' });
+          }, 8000);
           break;
 
-        case 'text_delta': {
-          const content = msg.content;
-          setCurrentSpeech(prev => {
-            const next = prev + content;
-            sendRigEvent({ type: 'text', content: next });
-            return next;
-          });
-          if (enableTTSRef.current) {
-            ttsBufferRef.current += content;
-            // Split on sentence boundary indicators
-            const boundaryRegex = /([.?!;\n]+)/g;
-            const parts = ttsBufferRef.current.split(boundaryRegex);
-            if (parts.length > 2) {
-              let i = 0;
-              while (i < parts.length - 1) {
-                const text = parts[i];
-                const punct = parts[i+1];
-                const sentence = (text + punct).trim();
-                if (sentence) {
-                  ttsQueueRef.current.push(sentence);
-                }
-                i += 2;
-              }
-              ttsBufferRef.current = parts[parts.length - 1];
-              speakNextSentence();
-            }
-          } else {
-            harnessRef.current.isSpeaking = true;
-            sendRigEvent({ type: 'isSpeaking', value: true });
-            if (content && !enableMicLipSyncRef.current) {
-              const vowelMatch = content.match(/[aeiouy]/i);
-              const phoneme = vowelMatch ? vowelMatch[0] : content[content.length - 1];
-              harnessRef.current.speakPhoneme(phoneme);
-              sendRigEvent({ type: 'speak', phoneme: phoneme });
-
-              const now = performance.now();
-              if (now - lastPhonemeLogTime.current > 400 && vowelMatch) {
-                addSysLog(`[LIP_SYNC] Vowel phoneme '${phoneme.toUpperCase()}' resolved.`);
-                lastPhonemeLogTime.current = now;
-              }
-            }
-          }
+        case 'rig':
+          harnessRef.current.setTarget(msg.parameter as any, msg.value);
+          sendRigEvent({ type: 'rig', parameter: msg.parameter, value: msg.value });
+          addSysLog(`[NEURAL] Rig adjustment: ${msg.parameter} -> ${msg.value}`);
           break;
-        }
 
         case 'emotion':
           harnessRef.current.setEmotion(msg.emotion, msg.intensity);
@@ -862,36 +392,11 @@ export const Dashboard: React.FC = () => {
           break;
 
         case 'done':
-          if (enableTTSRef.current) {
-            if (ttsBufferRef.current.trim()) {
-              ttsQueueRef.current.push(ttsBufferRef.current.trim());
-              ttsBufferRef.current = '';
-              speakNextSentence();
-            }
-          } else {
-            harnessRef.current.isSpeaking = false;
-            sendRigEvent({ type: 'isSpeaking', value: false });
-            resetDaydreamTimer();
-            
-            if (bubbleTimeoutRef.current) clearTimeout(bubbleTimeoutRef.current);
-            bubbleTimeoutRef.current = setTimeout(() => {
-              setLatestThought('');
-              sendRigEvent({ type: 'thought_clear' });
-            }, 8000);
-          }
-          setChatLog(prev => {
-            const speechText = currentSpeech.trim();
-            if (speechText) {
-              return [...prev, { sender: 'gemma', text: speechText }];
-            }
-            return prev;
-          });
-          addSysLog("[NEURAL] Speech response block complete.");
+          resetDaydreamTimer();
+          addSysLog("[NEURAL] Movement response block complete.");
           break;
           
         case 'error':
-          setChatLog(prev => [...prev, { sender: 'gemma', text: `[Error: ${msg.message}]` }]);
-          harnessRef.current.isSpeaking = false;
           addSysLog(`[ERROR] Engine signal fault: ${msg.message}`);
           break;
       }
@@ -925,7 +430,6 @@ export const Dashboard: React.FC = () => {
       if (daydreamTimerRef.current) clearTimeout(daydreamTimerRef.current);
       if (bubbleTimeoutRef.current) clearTimeout(bubbleTimeoutRef.current);
       cleanupMicrophone();
-      if (fallbackSchedulerTimerRef.current) clearInterval(fallbackSchedulerTimerRef.current);
     };
   }, []);
 
@@ -1277,36 +781,6 @@ export const Dashboard: React.FC = () => {
     };
   }, [manualOverride, manualSliders, activeTheme, particles.length, enableMicLipSync]);
 
-  // 7. Handle Chat Submit
-  const handleSend = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!chatInput.trim()) return;
-
-    if (typeof window !== 'undefined' && window.speechSynthesis) {
-      window.speechSynthesis.cancel();
-    }
-    ttsQueueRef.current = [];
-    ttsBufferRef.current = '';
-    isSpeakingTtsRef.current = false;
-    sendRigEvent({ type: 'isSpeaking', value: false });
-    sendRigEvent({ type: 'reset' });
-
-    setChatLog(prev => [...prev, { sender: 'user', text: chatInput }]);
-    addSysLog(`[SIGNAL] Injected user chat input: "${chatInput.slice(0, 15)}..."`);
-    setCurrentSpeech('');
-    
-    if (socketRef.current && socketRef.current.readyState === WebSocket.OPEN) {
-      socketRef.current.send(JSON.stringify({
-        type: 'chat',
-        message: chatInput
-      }));
-    } else {
-      setChatLog(prev => [...prev, { sender: 'gemma', text: "[Offline] Could not connect to backend engine." }]);
-    }
-
-    setChatInput('');
-  };
-
   // 8. Trigger Model Load
   const handleLoadModel = (e: React.FormEvent) => {
     e.preventDefault();
@@ -1327,6 +801,13 @@ export const Dashboard: React.FC = () => {
     const hx = 200 + params.headYaw * 32;
     const hy = 110 - params.headPitch * 24;
     spawnParticlesAt('steam', hx, hy, 5);
+
+    if (socketRef.current && socketRef.current.readyState === WebSocket.OPEN) {
+      socketRef.current.send(JSON.stringify({
+        type: 'animate',
+        message: "Event: User tapped your chef hat. Respond with a startled or adjusting physical reaction."
+      }));
+    }
   };
 
   const handleCheeksClick = (e: React.MouseEvent) => {
@@ -1339,6 +820,13 @@ export const Dashboard: React.FC = () => {
     const cx = 200 + params.headYaw * 32;
     const cy = 260 - params.headPitch * 24;
     spawnParticlesAt('heart', cx, cy, 12);
+
+    if (socketRef.current && socketRef.current.readyState === WebSocket.OPEN) {
+      socketRef.current.send(JSON.stringify({
+        type: 'animate',
+        message: "Event: User tickled your cheeks. Respond with a joyful, embarrassed blush or head shake physical reaction."
+      }));
+    }
   };
 
   const handleClipboardClick = (e: React.MouseEvent) => {
@@ -1347,11 +835,14 @@ export const Dashboard: React.FC = () => {
     setLastAction('Read Recipe');
     addSysLog("[TRIGGER] Clipboard zone click registered. Impulse node: sigh");
     spawnParticlesAt('code', 75, 420, 8);
-  };
 
-  useEffect(() => {
-    chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [chatLog, currentSpeech]);
+    if (socketRef.current && socketRef.current.readyState === WebSocket.OPEN) {
+      socketRef.current.send(JSON.stringify({
+        type: 'animate',
+        message: "Event: User tapped your clipboard. Respond with a thoughtful reading posture reaction."
+      }));
+    }
+  };
 
   const getStatusColor = () => {
     if (!backendStatus.connected) return 'status-red';
@@ -1491,80 +982,7 @@ export const Dashboard: React.FC = () => {
             )}
           </div>
 
-          {/* Speech Synthesis (TTS) Control Panel */}
-          <div className="setting-group">
-            <label>Speech Synthesis (TTS)</label>
-            <div className="toggle-container" style={{ marginBottom: '8px' }}>
-              <button 
-                type="button"
-                className={`toggle-btn ${enableTTS ? 'selected' : ''}`}
-                onClick={() => {
-                  setEnableTTS(true);
-                  addSysLog("[SYS] Speech Synthesis enabled.");
-                }}
-              >
-                On
-              </button>
-              <button 
-                type="button"
-                className={`toggle-btn ${!enableTTS ? 'selected' : ''}`}
-                onClick={() => {
-                  setEnableTTS(false);
-                  if (typeof window !== 'undefined' && window.speechSynthesis) {
-                    window.speechSynthesis.cancel();
-                  }
-                  ttsQueueRef.current = [];
-                  ttsBufferRef.current = '';
-                  isSpeakingTtsRef.current = false;
-                  harnessRef.current.isSpeaking = false;
-                  addSysLog("[SYS] Speech Synthesis disabled.");
-                }}
-              >
-                Off
-              </button>
-            </div>
-            {enableTTS && (
-              <div className="tts-options animation-fade" style={{ marginTop: '8px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                <div>
-                  <label style={{ fontSize: '12px', opacity: 0.8, display: 'block', marginBottom: '4px' }}>TTS Voice</label>
-                  <select 
-                    value={selectedVoiceName}
-                    onChange={(e) => {
-                      setSelectedVoiceName(e.target.value);
-                      addSysLog(`[SYS] Selected voice: ${e.target.value}`);
-                    }}
-                    className="glass-input"
-                    style={{ width: '100%', padding: '6px', fontSize: '13px' }}
-                  >
-                    {voices.length === 0 ? (
-                      <option>No voices found</option>
-                    ) : (
-                      voices.map((voice) => (
-                        <option key={voice.name} value={voice.name}>
-                          {voice.name} ({voice.lang})
-                        </option>
-                      ))
-                    )}
-                  </select>
-                </div>
-                <div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', opacity: 0.8, marginBottom: '4px' }}>
-                    <label>Speech Speed (Rate)</label>
-                    <span>{ttsRate.toFixed(1)}x</span>
-                  </div>
-                  <input 
-                    type="range"
-                    min="0.5"
-                    max="2.0"
-                    step="0.1"
-                    value={ttsRate}
-                    onChange={(e) => setTtsRate(parseFloat(e.target.value))}
-                    style={{ width: '100%', accentColor: '#06b6d4' }}
-                  />
-                </div>
-              </div>
-            )}
-          </div>
+
 
           <div className="live-settings animation-fade">
             <form onSubmit={handleLoadModel} className="token-form">
@@ -1709,7 +1127,7 @@ export const Dashboard: React.FC = () => {
             ))}
 
             {/* Holographic Thought Bubble */}
-            {(thoughtDelta || currentSpeech || latestThought) && (
+            {(thoughtDelta || latestThought) && (
               <div 
                 className="thought-bubble speech-overlay glass-panel animation-fade" 
                 style={{
@@ -1753,11 +1171,11 @@ export const Dashboard: React.FC = () => {
                 }} />
 
                 <p style={{ margin: 0, fontStyle: 'italic' }}>
-                  {thoughtDelta || currentSpeech || latestThought}
+                  {thoughtDelta || latestThought}
                   <span className="speech-cursor" />
                 </p>
                 
-                {(harnessRef.current.isSpeaking || isSpeakingTtsRef.current) && (
+                {harnessRef.current.isSpeaking && (
                   <div className="vocal-equalizer" style={{ marginTop: '8px', display: 'flex', gap: '3px', justifyContent: 'flex-start' }}>
                     {new Array(8).fill(0).map((_, i) => {
                       const randomFactor = 0.3 + Math.sin(i * 0.5) * 0.5;
@@ -1817,82 +1235,7 @@ export const Dashboard: React.FC = () => {
             </div>
           </div>
 
-          {/* MIDDLE CARD: CHAT INTERFACE */}
-          <div className="chat-panel glass-panel">
-            <div className="panel-header">
-              <Activity size={18} className="text-pink" />
-              <h2>DAYDREAM STREAM</h2>
-            </div>
-            
-            <div className="chat-scroller">
-              {chatLog.map((msg, idx) => (
-                <div key={idx} className={`chat-bubble-container ${msg.sender}`}>
-                  <span className="chat-sender">{msg.sender === 'user' ? 'INPUT SIGNAL' : 'OUT-LOUD REFLECTION'}</span>
-                  <div className={`chat-bubble ${msg.sender}`}>
-                    {msg.text}
-                  </div>
-                </div>
-              ))}
-              <div ref={chatEndRef} />
-            </div>
 
-            {/* Live Voice Transcribing Subtitles */}
-            {voiceModeActive && (
-              <div className="voice-transcript-overlay animation-fade" style={{
-                padding: '8px 12px',
-                background: 'rgba(6, 182, 212, 0.08)',
-                borderTop: '1px solid rgba(6, 182, 212, 0.15)',
-                fontSize: '13px',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                color: '#06b6d4'
-              }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <span className={`pulse-dot ${isListening ? 'active' : ''}`} style={{
-                    width: '8px',
-                    height: '8px',
-                    borderRadius: '50%',
-                    backgroundColor: isListening ? '#34d399' : '#f59e0b',
-                    display: 'inline-block'
-                  }} />
-                  <strong style={{ textTransform: 'uppercase', fontSize: '11px', letterSpacing: '0.05em' }}>
-                    {isSpeakingTtsRef.current ? 'Speaking...' : isListening ? 'Listening...' : 'Thinking...'}
-                  </strong>
-                </div>
-                <span style={{ fontStyle: 'italic', opacity: 0.95, textOverflow: 'ellipsis', overflow: 'hidden', whiteSpace: 'nowrap', maxWidth: '70%' }}>
-                  {interimSpeech || 'Waiting for voice...'}
-                </span>
-              </div>
-            )}
-
-            <form onSubmit={handleSend} className="chat-form" style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-              <button 
-                type="button" 
-                className={`glass-btn btn-round ${voiceModeActive ? 'active' : ''}`}
-                onClick={toggleVoiceMode}
-                title={voiceModeActive ? "Stop Voice Agent Mode" : "Start Voice Agent Mode"}
-                style={{
-                  background: voiceModeActive ? 'rgba(6, 182, 212, 0.25)' : 'rgba(255, 255, 255, 0.05)',
-                  border: voiceModeActive ? '1px solid #06b6d4' : '1px solid rgba(255, 255, 255, 0.1)',
-                  color: voiceModeActive ? '#06b6d4' : 'rgba(255, 255, 255, 0.7)'
-                }}
-              >
-                {voiceModeActive ? <Mic size={16} /> : <MicOff size={16} />}
-              </button>
-              <input
-                type="text"
-                placeholder={voiceModeActive ? "Listening to voice... (silent to send)" : "Send a trigger signal (e.g. grid, breathing, noise)..."}
-                value={voiceModeActive && interimSpeech ? interimSpeech : chatInput}
-                onChange={(e) => setChatInput(e.target.value)}
-                className="glass-input"
-                style={{ flex: 1 }}
-              />
-              <button type="submit" className="glass-btn btn-primary btn-round">
-                <Send size={16} />
-              </button>
-            </form>
-          </div>
 
           {/* BOTTOM CARD: TELEMETRY & TRIGGERS */}
           <div className="telemetry-panel glass-panel">

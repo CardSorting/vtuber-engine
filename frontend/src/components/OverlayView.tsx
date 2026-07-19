@@ -59,6 +59,9 @@ export const OverlayView: React.FC = () => {
                 harness.setTarget('equalizerVolume', 0);
               }
               break;
+            case 'rig':
+              harness.setTarget(event.parameter, event.value);
+              break;
             case 'emotion':
               harness.setEmotion(event.emotion, event.intensity);
               break;
