@@ -1,6 +1,4 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AnimationHarness } from '../harness/AnimationHarness';
-import type { RigParameters } from '../harness/AnimationHarness';
 import { ChefCharacter } from './chef/ChefCharacter';
 import type { Creature } from './chef/ChefCharacter';
 import { 
@@ -9,19 +7,12 @@ import {
   ArrowUp, ArrowDown, ArrowLeft, ArrowRight, ZoomIn, ZoomOut
 } from 'lucide-react';
 
-interface Particle {
-  id: number;
-  x: number;
-  y: number;
-  char: string;
-  color: string;
-  size: number;
-  vx: number;
-  vy: number;
-  alpha: number;
-  rotation: number;
-  vRot: number;
-}
+import { AnimationRuntime } from '../animation/AnimationRuntime';
+import { AudioFeatureExtractor } from '../audio/AudioFeatureExtractor';
+import { BroadcastChannelTransport } from '../transport/BroadcastChannelTransport';
+import { FallbackAnimationTransport } from '../transport/FallbackAnimationTransport';
+import type { AnimationTransport } from '../transport/AnimationTransport';
+import type { RigParameters, AudioFeatureFrame } from '../animation/AnimationTypes';
 
 // ----------------------------------------------------
 // TELEMETRY SCROLLING CHART (OSCILLOSCOPE)
@@ -122,9 +113,15 @@ const TelemetryChart: React.FC<TelemetryChartProps> = ({ value, min, max, color 
 // ----------------------------------------------------
 export const Dashboard: React.FC = () => {
   // References
-  const harnessRef = useRef(new AnimationHarness());
+  const runtimeRef = useRef(new AnimationRuntime());
+  const transportRef = useRef<AnimationTransport | null>(null);
+  const audioExtractorRef = useRef(new AudioFeatureExtractor());
+  const audioFeaturesRef = useRef<AudioFeatureFrame | null>(null);
+  const particleCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const currentParamsRef = useRef<RigParameters | null>(null);
+
   const requestRef = useRef<number | null>(null);
-  const prevTimeRef = useRef<number | null>(null);
+
   const socketRef = useRef<WebSocket | null>(null);
   const reconnectTimeoutRef = useRef<any>(null);
   const logScrollerRef = useRef<HTMLDivElement | null>(null);
@@ -133,12 +130,6 @@ export const Dashboard: React.FC = () => {
   const isDraggingRef = useRef(false);
   const dragStartRef = useRef({ x: 0, y: 0 });
   const lastMousePosRef = useRef({ x: 0, y: 0, time: 0 });
-
-  // Audio mic tracking refs (Worldclass Microphone Lip Sync addition)
-  const audioContextRef = useRef<AudioContext | null>(null);
-  const analyserRef = useRef<AnalyserNode | null>(null);
-  const streamRef = useRef<MediaStream | null>(null);
-  const audioBufferRef = useRef<any>(null);
 
   // Ambient Daydream Loop refs and states
   const [enableDaydreamLoop, setEnableDaydreamLoop] = useState(true);
@@ -152,8 +143,8 @@ export const Dashboard: React.FC = () => {
   useEffect(() => { enableDaydreamLoopRef.current = enableDaydreamLoop; }, [enableDaydreamLoop]);
   useEffect(() => { daydreamIntervalRef.current = daydreamInterval; }, [daydreamInterval]);
 
-  // Character State updated at 60 FPS
-  const [params, setParams] = useState<RigParameters>(harnessRef.current.getParameters());
+  // Character State updated at 10 Hz throttled
+  const [params, setParams] = useState<RigParameters>(runtimeRef.current.getParameters());
 
   // Creature companion state
   const [activeCreature, setActiveCreature] = useState<Creature | null>(null);
@@ -197,6 +188,14 @@ export const Dashboard: React.FC = () => {
   const enableMicLipSyncRef = useRef(false);
   useEffect(() => { enableMicLipSyncRef.current = enableMicLipSync; }, [enableMicLipSync]);
   const [activeTheme, setActiveTheme] = useState<'pink-cyan' | 'hacker-green' | 'solar-amber' | 'ocean-blue'>('pink-cyan');
+  
+  // Keep activeTheme in ref for the requestAnimationFrame loop
+  const activeThemeRef = useRef(activeTheme);
+  useEffect(() => { 
+    activeThemeRef.current = activeTheme; 
+    runtimeRef.current.setTheme(activeTheme);
+  }, [activeTheme]);
+
   const [backendStatus, setBackendStatus] = useState({
     connected: false,
     loaded: false,
@@ -212,10 +211,6 @@ export const Dashboard: React.FC = () => {
   const [currentEmotion, setCurrentEmotion] = useState('neutral');
   const [currentEmotionIntensity, setCurrentEmotionIntensity] = useState(1.0);
   const [lastAction, setLastAction] = useState('none');
-
-  // Particles
-  const [particles, setParticles] = useState<Particle[]>([]);
-  const particleIdRef = useRef(0);
 
   // Live System Logs
   const [sysLogs, setSysLogs] = useState<string[]>([
@@ -235,12 +230,74 @@ export const Dashboard: React.FC = () => {
     blush: 0
   });
 
+  // Keep manualSliders & override state in refs for loop
+  const manualOverrideRef = useRef(manualOverride);
+  useEffect(() => { 
+    manualOverrideRef.current = manualOverride; 
+    runtimeRef.current.setManualOverride(manualOverride);
+  }, [manualOverride]);
+
+  const manualSlidersRef = useRef(manualSliders);
+  useEffect(() => { 
+    manualSlidersRef.current = manualSliders; 
+    if (manualOverride) {
+      Object.entries(manualSliders).forEach(([key, val]) => {
+        runtimeRef.current.setManualParameter(key as any, val);
+      });
+    }
+  }, [manualSliders, manualOverride]);
+
+  // Sync transport setup & canvas init
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      transportRef.current = typeof BroadcastChannel !== "undefined"
+        ? new BroadcastChannelTransport()
+        : new FallbackAnimationTransport();
+    }
+
+    const canvas = particleCanvasRef.current;
+    if (canvas) {
+      canvas.width = canvas.clientWidth || 400;
+      canvas.height = canvas.clientHeight || 500;
+    }
+
+    return () => {
+      transportRef.current?.close();
+    };
+  }, []);
+
   const sendRigEvent = (event: any) => {
-    if (typeof window !== 'undefined') {
-      localStorage.setItem('gemma_rig_event', JSON.stringify({
-        ...event,
-        timestamp: Date.now() + Math.random()
-      }));
+    if (!transportRef.current) return;
+    try {
+      if (event.type === 'text') {
+        transportRef.current.publish({ type: 'text', data: { content: event.content } });
+      } else if (event.type === 'thought_clear') {
+        transportRef.current.publish({ type: 'thought_clear' });
+      } else if (event.type === 'isSpeaking') {
+        transportRef.current.publish({ 
+          type: 'config', 
+          data: { 
+            enableMicLipSync: enableMicLipSyncRef.current, 
+            enableDaydreamLoop: enableDaydreamLoopRef.current, 
+            quality: 'standard', 
+            theme: activeThemeRef.current 
+          } 
+        });
+      } else if (event.type === 'rig') {
+        transportRef.current.publish({ type: 'manual', data: { parameter: event.parameter, value: event.value, active: true } });
+      } else if (event.type === 'emotion') {
+        transportRef.current.publish({ type: 'emotion', data: { name: event.emotion, intensity: event.intensity, fadeInMs: 400, holdMs: 0, fadeOutMs: 0, source: 'manual' } });
+      } else if (event.type === 'action') {
+        transportRef.current.publish({ type: 'action', data: { type: event.action, intensity: 1.0, source: 'manual' } });
+      } else if (event.type === 'spawn_creature') {
+        transportRef.current.publish({ type: 'spawn_creature', data: event.creature });
+      } else if (event.type === 'despawn_creature') {
+        transportRef.current.publish({ type: 'despawn_creature' });
+      } else if (event.type === 'reset') {
+        transportRef.current.publish({ type: 'reset' });
+      }
+    } catch (e) {
+      console.error("sendRigEvent transport error", e);
     }
   };
 
@@ -371,7 +428,7 @@ export const Dashboard: React.FC = () => {
             bubbleTimeoutRef.current = null;
           }
           setThoughtDelta('');
-          harnessRef.current.setEmotion('thinking', 0.8);
+          runtimeRef.current.setEmotion('thinking', 0.8);
           setCurrentEmotion('thinking');
           setCurrentEmotionIntensity(0.8);
           addSysLog("[NEURAL] Monologue generation initiated.");
@@ -397,13 +454,13 @@ export const Dashboard: React.FC = () => {
           break;
 
         case 'rig':
-          harnessRef.current.setTarget(msg.parameter as any, msg.value);
+          runtimeRef.current.setManualParameter(msg.parameter as any, msg.value);
           sendRigEvent({ type: 'rig', parameter: msg.parameter, value: msg.value });
           addSysLog(`[NEURAL] Rig adjustment: ${msg.parameter} -> ${msg.value}`);
           break;
 
         case 'emotion':
-          harnessRef.current.setEmotion(msg.emotion, msg.intensity);
+          runtimeRef.current.setEmotion(msg.emotion, msg.intensity);
           setCurrentEmotion(msg.emotion);
           setCurrentEmotionIntensity(msg.intensity);
           spawnEmotionParticles(msg.emotion);
@@ -412,24 +469,24 @@ export const Dashboard: React.FC = () => {
           break;
 
         case 'action':
-          harnessRef.current.triggerAction(msg.action);
+          runtimeRef.current.triggerAction(msg.action);
           setLastAction(msg.action);
           sendRigEvent({ type: 'action', action: msg.action });
           addSysLog(`[IMPULSE] Physical action trigger received: ${msg.action.toUpperCase()}`);
           break;
 
         case 'speak':
-          harnessRef.current.speakWord(msg.word, msg.rate || 1.0);
+          runtimeRef.current.speakWord(msg.word, msg.rate || 1.0);
           sendRigEvent({ type: 'speak', word: msg.word, rate: msg.rate || 1.0 });
           addSysLog(`[SPEECH] Lipsync word: "${msg.word}"`);
           break;
 
         case 'isSpeaking':
-          harnessRef.current.isSpeaking = msg.value;
+          runtimeRef.current.isSpeaking = msg.value;
           sendRigEvent({ type: 'isSpeaking', value: msg.value });
           if (!msg.value) {
-            harnessRef.current.setTarget('mouthOpen', 0);
-            harnessRef.current.setTarget('equalizerVolume', 0);
+            runtimeRef.current.setManualParameter('mouthOpen', 0);
+            runtimeRef.current.setManualParameter('equalizerVolume', 0);
           }
           addSysLog(`[SPEECH] Speaking state shifted to ${msg.value ? 'ACTIVE' : 'IDLE'}`);
           break;
@@ -520,28 +577,12 @@ export const Dashboard: React.FC = () => {
     };
   }, []);
 
-  // 2. Microphone Capture setup (Web Audio API analyzer for mic lip sync)
+  // 2. Microphone Capture setup (V2 AudioFeatureExtractor with AudioWorklet + AnalyserNode fallback)
   const setupMicrophone = async () => {
     try {
-      cleanupMicrophone();
-
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      streamRef.current = stream;
-
-      const audioContext = new (window.AudioContext || (window as any).webkitAudioContext)();
-      if (audioContext.state === 'suspended') {
-        await audioContext.resume();
-      }
-      audioContextRef.current = audioContext;
-
-      const analyser = audioContext.createAnalyser();
-      analyser.fftSize = 256;
-      analyserRef.current = analyser;
-
-      const source = audioContext.createMediaStreamSource(stream);
-      source.connect(analyser);
-
-      audioBufferRef.current = new Uint8Array(analyser.frequencyBinCount);
+      await audioExtractorRef.current.start((features) => {
+        audioFeaturesRef.current = features;
+      });
       addSysLog("[SYS] Microphone tracking input initialized.");
     } catch (err) {
       addSysLog("[ERROR] Microphone permission rejected or not found.");
@@ -550,18 +591,8 @@ export const Dashboard: React.FC = () => {
   };
 
   const cleanupMicrophone = () => {
-    if (streamRef.current) {
-      streamRef.current.getTracks().forEach(track => track.stop());
-      streamRef.current = null;
-    }
-    if (audioContextRef.current) {
-      if (audioContextRef.current.state !== 'closed') {
-        audioContextRef.current.close();
-      }
-      audioContextRef.current = null;
-    }
-    analyserRef.current = null;
-    audioBufferRef.current = null;
+    audioExtractorRef.current.stop();
+    audioFeaturesRef.current = null;
   };
 
   useEffect(() => {
@@ -569,9 +600,9 @@ export const Dashboard: React.FC = () => {
       setupMicrophone();
     } else {
       cleanupMicrophone();
-      harnessRef.current.isSpeaking = false;
-      harnessRef.current.setTarget('mouthOpen', 0);
-      harnessRef.current.setTarget('equalizerVolume', 0);
+      runtimeRef.current.isSpeaking = false;
+      runtimeRef.current.setManualParameter('mouthOpen', 0);
+      runtimeRef.current.setManualParameter('equalizerVolume', 0);
       addSysLog("[SYS] Microphone tracking input disabled.");
     }
   }, [enableMicLipSync]);
@@ -602,46 +633,13 @@ export const Dashboard: React.FC = () => {
 
   // 3. Modular Particle Spawning System
   const spawnParticlesAt = (type: string, x: number, y: number, count: number = 6) => {
-    let options = ['✨', '🎂', '🧁', '🍪'];
-    let color = 'var(--neon-cyan)';
-
-    if (type === 'heart') {
-      options = ['💖', '💝', '💕', '💗'];
-      color = 'var(--neon-pink)';
-    } else if (type === 'steam') {
-      options = ['💨', '☁️', '💭'];
-      color = 'rgba(255,255,255,0.45)';
-    } else if (type === 'music') {
-      options = ['🎵', '🎶', '🎼', '🎹'];
-      color = 'var(--neon-purple)';
-    } else if (type === 'code') {
-      options = ['💡', '🍳', '✨', '⚡'];
-      color = 'var(--neon-cyan)';
-    }
-
-    const newParticles: Particle[] = [];
-    for (let i = 0; i < count; i++) {
-      const char = options[Math.floor(Math.random() * options.length)];
-      newParticles.push({
-        id: particleIdRef.current++,
-        x: x + (Math.random() - 0.5) * 20,
-        y: y + (Math.random() - 0.5) * 15,
-        char,
-        color,
-        size: 14 + Math.random() * 14,
-        vx: (Math.random() - 0.5) * 150,
-        vy: -75 - Math.random() * 120,
-        alpha: 1.0,
-        rotation: Math.random() * 360,
-        vRot: (Math.random() - 0.5) * 200
-      });
-    }
-    setParticles(prev => [...prev, ...newParticles]);
+    runtimeRef.current["particleController"].spawnBurst(type, x, y, count);
   };
 
   const spawnEmotionParticles = (emotion: string) => {
-    const x = 200 + params.headYaw * 32;
-    const y = 220 - params.headPitch * 24;
+    const currentParams = runtimeRef.current.getParameters();
+    const x = 200 + currentParams.headYaw * 32;
+    const y = 220 - currentParams.headPitch * 24;
     
     if (emotion === 'joy') spawnParticlesAt('heart', x, y, 7);
     else if (emotion === 'thinking') spawnParticlesAt('code', x, y, 6);
@@ -664,20 +662,11 @@ export const Dashboard: React.FC = () => {
       const targetX = Math.max(-0.75, Math.min(0.75, dx / (window.innerWidth / 2)));
       const targetY = Math.max(-0.6, Math.min(0.6, -dy / (window.innerHeight / 2)));
       
-      const harness = harnessRef.current;
-      harness.setTarget('eyeBallX', targetX);
-      harness.setTarget('eyeBallY', targetY);
-      
-      harness.setTarget('headYaw', targetX * 0.28);
-      harness.setTarget('headPitch', targetY * 0.18);
+      runtimeRef.current.setLookAt(targetX, targetY);
     };
 
     const handleMouseLeave = () => {
-      const harness = harnessRef.current;
-      harness.setTarget('eyeBallX', 0);
-      harness.setTarget('eyeBallY', 0);
-      harness.setTarget('headYaw', 0);
-      harness.setTarget('headPitch', 0);
+      runtimeRef.current.setLookAt(0, 0);
     };
 
     window.addEventListener('mousemove', handleMouseMove);
@@ -728,92 +717,48 @@ export const Dashboard: React.FC = () => {
     isDraggingRef.current = false;
     setManualOverride(false);
 
-    harnessRef.current.reset();
+    runtimeRef.current.reset();
     addSysLog("[TRACKING] Viewport drag released. Returning to spring stabilizer control.");
   };
 
-  // 6. Animation Loop (60 FPS) with Mic Processing & Ambient Particles
+  // 6. Animation Loop (Native Screen Refresh Rate) - Decoupled from React renders
   const animate = (time: number) => {
-    if (prevTimeRef.current !== null) {
-      const dt = (time - prevTimeRef.current) / 1000;
-      const harness = harnessRef.current;
-      
-      // Calculate Microphone voice input mapping (bypass if extension is actively speaking)
-      if (enableMicLipSync && analyserRef.current && audioBufferRef.current && !harness.isSpeaking) {
-        analyserRef.current.getByteTimeDomainData(audioBufferRef.current);
-        
-        let maxVal = 0;
-        for (let i = 0; i < audioBufferRef.current.length; i++) {
-          const val = Math.abs(audioBufferRef.current[i] - 128);
-          if (val > maxVal) maxVal = val;
-        }
-        
-        const volume = maxVal / 128; // scale volume 0.0 to 1.0
-        
-        if (volume > 0.04) {
-          harness.isSpeaking = true;
-          // Scale and flap mouth open parameter
-          harness.setTarget('mouthOpen', Math.min(1.0, volume * 3.6));
-          harness.setTarget('mouthForm', 0.6); // Smile mouth shape when talking
-          harness.setTarget('equalizerVolume', volume * 1.8);
-          harness.setTarget('armRY', 0.55); // Raise spatula
-          
-          // Wave spatula procedurally based on mic input sways
-          harness.setTarget('utensilRot', Math.sin(time * 0.01) * 0.2);
-        } else {
-          // Idle rest state if mic is silent
-          harness.setTarget('mouthOpen', 0);
-          harness.setTarget('equalizerVolume', 0);
-          harness.isSpeaking = false;
-        }
-      }
-
-      if (manualOverride) {
-        Object.entries(manualSliders).forEach(([key, value]) => {
-          harness.setTarget(key as keyof RigParameters, value);
-        });
-      }
-
-      harness.update(dt);
-      setParams(harness.getParameters());
-
-      // Spawn Ambient Hologram Stove Steam Particles
-      if (Math.random() < 0.08 && particles.length < 24) {
-        const sx = 100 + Math.random() * 200;
-        const sy = 460;
-        setParticles(prev => [
-          ...prev,
-          {
-            id: particleIdRef.current++,
-            x: sx,
-            y: sy,
-            char: Math.random() < 0.55 ? '💨' : '✨',
-            color: activeTheme === 'hacker-green' ? 'rgba(52, 211, 153, 0.18)' : activeTheme === 'solar-amber' ? 'rgba(251, 191, 36, 0.18)' : 'rgba(6, 182, 212, 0.15)',
-            size: 8 + Math.random() * 8,
-            vx: (Math.random() - 0.5) * 45,
-            vy: -40 - Math.random() * 60,
-            alpha: 0.7,
-            rotation: Math.random() * 360,
-            vRot: (Math.random() - 0.5) * 45
-          }
-        ]);
-      }
-
-      setParticles(prev => 
-        prev
-          .map(p => ({
-            ...p,
-            x: p.x + p.vx * dt,
-            y: p.y + p.vy * dt,
-            vy: p.vy + 20 * dt,
-            rotation: p.rotation + p.vRot * dt,
-            alpha: p.alpha - 0.8 * dt
-          }))
-          .filter(p => p.alpha > 0)
-      );
-    }
+    const runtime = runtimeRef.current;
     
-    prevTimeRef.current = time;
+    // Process mic features if lip sync is active and NOT speaking from TTS
+    if (enableMicLipSyncRef.current && !runtime.isSpeaking) {
+      runtime.update(time, audioFeaturesRef.current);
+    } else {
+      runtime.update(time, null);
+    }
+
+    // Fast-path parameters ref update for ChefCharacter WebGL ticker
+    currentParamsRef.current = runtime.getParameters();
+
+    // 7. Hardware-accelerated canvas particle rendering
+    const canvas = particleCanvasRef.current;
+    if (canvas) {
+      const ctx = canvas.getContext('2d');
+      if (ctx) {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        const activeParticles = runtime.getParticles();
+        for (const p of activeParticles) {
+          ctx.save();
+          ctx.globalAlpha = p.alpha;
+          ctx.shadowBlur = 8;
+          ctx.shadowColor = p.color;
+          ctx.fillStyle = p.color;
+          ctx.font = `${p.size}px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.translate(p.x, p.y);
+          ctx.rotate((p.rotation * Math.PI) / 180);
+          ctx.fillText(p.char, 0, 0);
+          ctx.restore();
+        }
+      }
+    }
+
     requestRef.current = requestAnimationFrame(animate);
   };
 
@@ -822,7 +767,16 @@ export const Dashboard: React.FC = () => {
     return () => {
       if (requestRef.current) cancelAnimationFrame(requestRef.current);
     };
-  }, [manualOverride, manualSliders, activeTheme, particles.length, enableMicLipSync]);
+  }, []);
+
+  // Throttled UI state updater (runs at 10 Hz to prevent React render stuttering)
+  useEffect(() => {
+    const interval = setInterval(() => {
+      const runtime = runtimeRef.current;
+      setParams({ ...runtime.getParameters() });
+    }, 100);
+    return () => clearInterval(interval);
+  }, []);
 
   // 8. Trigger Model Load
   const handleLoadModel = (e: React.FormEvent) => {
@@ -838,11 +792,12 @@ export const Dashboard: React.FC = () => {
   // 9. Interactive Click Zone Event Dispatchers
   const handleHatClick = (e: React.MouseEvent) => {
     e.stopPropagation();
-    harnessRef.current.triggerAction('nod');
+    runtimeRef.current.triggerAction('nod');
     setLastAction('Hat Adjust');
     addSysLog("[TRIGGER] Hat zone click registered. Impulse node: nod");
-    const hx = 200 + params.headYaw * 32;
-    const hy = 110 - params.headPitch * 24;
+    const currentParams = runtimeRef.current.getParameters();
+    const hx = 200 + currentParams.headYaw * 32;
+    const hy = 110 - currentParams.headPitch * 24;
     spawnParticlesAt('steam', hx, hy, 5);
 
     if (socketRef.current && socketRef.current.readyState === WebSocket.OPEN) {
@@ -855,13 +810,14 @@ export const Dashboard: React.FC = () => {
 
   const handleCheeksClick = (e: React.MouseEvent) => {
     e.stopPropagation();
-    harnessRef.current.triggerAction('laugh');
-    harnessRef.current.setTarget('blush', 0.95);
+    runtimeRef.current.triggerAction('laugh');
+    runtimeRef.current.setManualParameter('blush', 0.95);
     setLastAction('Tickle Cheeks');
     addSysLog("[TRIGGER] Cheeks zone click registered. Impulse node: laugh + blush");
     
-    const cx = 200 + params.headYaw * 32;
-    const cy = 260 - params.headPitch * 24;
+    const currentParams = runtimeRef.current.getParameters();
+    const cx = 200 + currentParams.headYaw * 32;
+    const cy = 260 - currentParams.headPitch * 24;
     spawnParticlesAt('heart', cx, cy, 12);
 
     if (socketRef.current && socketRef.current.readyState === WebSocket.OPEN) {
@@ -874,7 +830,7 @@ export const Dashboard: React.FC = () => {
 
   const handleClipboardClick = (e: React.MouseEvent) => {
     e.stopPropagation();
-    harnessRef.current.triggerAction('sigh');
+    runtimeRef.current.triggerAction('sigh');
     setLastAction('Read Recipe');
     addSysLog("[TRIGGER] Clipboard zone click registered. Impulse node: sigh");
     spawnParticlesAt('code', 75, 420, 8);
@@ -1202,6 +1158,7 @@ export const Dashboard: React.FC = () => {
           <div className="vtuber-display" style={{ position: 'relative' }}>
             <ChefCharacter 
               params={params} 
+              paramsRef={currentParamsRef}
               showSkeleton={showSkeleton} 
               activeCreature={activeCreature}
               cameraZoom={cameraZoom}
@@ -1315,26 +1272,21 @@ export const Dashboard: React.FC = () => {
               </div>
             </div>
 
-            {/* Particles */}
-            {particles.map(p => (
-              <div
-                key={p.id}
-                style={{
-                  position: 'absolute',
-                  left: p.x,
-                  top: p.y,
-                  fontSize: p.size,
-                  color: p.color,
-                  opacity: p.alpha,
-                  pointerEvents: 'none',
-                  textShadow: `0 0 8px ${p.color}`,
-                  transform: `translate(-50%, -50%) rotate(${p.rotation}deg)`,
-                  transition: 'opacity 0.05s linear'
-                }}
-              >
-                {p.char}
-              </div>
-            ))}
+            {/* Particles Canvas Overlay */}
+            <canvas
+              ref={particleCanvasRef}
+              width={400}
+              height={500}
+              style={{
+                position: 'absolute',
+                top: 0,
+                left: 0,
+                width: '100%',
+                height: '100%',
+                pointerEvents: 'none',
+                zIndex: 5
+              }}
+            />
 
             {/* Camera Floating HUD Controls */}
             <div 
@@ -1499,7 +1451,7 @@ export const Dashboard: React.FC = () => {
                       blush: params.blush
                     });
                   } else {
-                    harnessRef.current.reset();
+                    runtimeRef.current.reset();
                   }
                   setManualOverride(!manualOverride);
                 }}
@@ -1519,7 +1471,7 @@ export const Dashboard: React.FC = () => {
                       key={emo} 
                       className={`trigger-action-btn ${currentEmotion === emo ? 'active' : ''}`}
                       onClick={() => {
-                        harnessRef.current.setEmotion(emo, 1.0);
+                        runtimeRef.current.setEmotion(emo as any, 1.0);
                         setCurrentEmotion(emo);
                         setCurrentEmotionIntensity(1.0);
                         spawnEmotionParticles(emo);
@@ -1537,11 +1489,12 @@ export const Dashboard: React.FC = () => {
                       key={act} 
                       className={`trigger-action-btn`}
                       onClick={() => {
-                        harnessRef.current.triggerAction(act);
+                        runtimeRef.current.triggerAction(act as any);
                         setLastAction(act);
                         
-                        const hx = 200 + params.headYaw * 32;
-                        const hy = 240 - params.headPitch * 24;
+                        const currentParams = runtimeRef.current.getParameters();
+                        const hx = 200 + currentParams.headYaw * 32;
+                        const hy = 240 - currentParams.headPitch * 24;
                         if (act === 'sigh') spawnParticlesAt('steam', hx, hy + 80, 7);
                         else if (act === 'laugh') spawnParticlesAt('music', hx, hy + 80, 8);
                         else if (act === 'blush') spawnParticlesAt('heart', hx, hy + 40, 9);

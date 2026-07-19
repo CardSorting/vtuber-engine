@@ -14,3 +14,8 @@ INFO:     127.0.0.1:51909 - "WebSocket /ws" [accepted]
 INFO:     connection open
 INFO:     127.0.0.1:51911 - "WebSocket /ws" [accepted]
 INFO:     connection open
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [24450]
+INFO:     Stopping reloader process [24418]

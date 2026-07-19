@@ -10,6 +10,7 @@ export interface Creature {
 
 interface ChefCharacterProps {
   params: RigParameters;
+  paramsRef?: React.RefObject<RigParameters | null>;
   showSkeleton?: boolean;
   activeCreature?: Creature | null;
   cameraZoom: number;
@@ -83,6 +84,7 @@ class Live2DRiggingHarness {
 
 export const ChefCharacter: React.FC<ChefCharacterProps> = ({ 
   params, 
+  paramsRef: paramsRefProp,
   showSkeleton = false, 
   activeCreature = null,
   cameraZoom = 1.0,
@@ -254,7 +256,7 @@ export const ChefCharacter: React.FC<ChefCharacterProps> = ({
           const harness = riggingHarnessRef.current;
           if (!harness) return;
 
-          const currentParams = paramsRef.current;
+          const currentParams = (paramsRefProp && paramsRefProp.current) ? paramsRefProp.current : paramsRef.current;
 
           // 1. Overwrite target parameters with our physical spring offsets first
           // Yaw/Pitch/Roll: Angles are -30 to 30 degrees in Live2D standard

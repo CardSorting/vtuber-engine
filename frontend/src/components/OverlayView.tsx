@@ -1,17 +1,23 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AnimationHarness } from '../harness/AnimationHarness';
-import type { RigParameters } from '../harness/AnimationHarness';
 import { ChefCharacter } from './chef/ChefCharacter';
 import type { Creature } from './chef/ChefCharacter';
 import { Monitor, Sliders } from 'lucide-react';
 
-export const OverlayView: React.FC = () => {
-  const harnessRef = useRef(new AnimationHarness());
-  const requestRef = useRef<number | null>(null);
-  const prevTimeRef = useRef<number | null>(null);
+import { AnimationRuntime } from '../animation/AnimationRuntime';
+import { BroadcastChannelTransport } from '../transport/BroadcastChannelTransport';
+import { FallbackAnimationTransport } from '../transport/FallbackAnimationTransport';
+import type { AnimationTransport } from '../transport/AnimationTransport';
+import type { RigParameters } from '../animation/AnimationTypes';
 
-  // States
-  const [params, setParams] = useState<RigParameters>(harnessRef.current.getParameters());
+export const OverlayView: React.FC = () => {
+  // V2 Runtime — owns its own independent physics simulation for the OBS scene
+  const runtimeRef = useRef(new AnimationRuntime());
+  const transportRef = useRef<AnimationTransport | null>(null);
+  const currentParamsRef = useRef<RigParameters | null>(null);
+  const requestRef = useRef<number | null>(null);
+
+  // States (throttled at 10 Hz)
+  const [params, setParams] = useState<RigParameters>(runtimeRef.current.getParameters());
   const [bgType, setBgType] = useState<'green' | 'magenta' | 'blue' | 'transparent'>('green');
   const [characterScale, setCharacterScale] = useState<number>(1.0);
   const [showControls, setShowControls] = useState<boolean>(true);
@@ -19,7 +25,7 @@ export const OverlayView: React.FC = () => {
   const [isSpeaking, setIsSpeaking] = useState<boolean>(false);
   const [activeCreature, setActiveCreature] = useState<Creature | null>(null);
 
-  // Synchronized Camera Settings
+  // Synchronized Camera Settings (read from localStorage on mount, then synced by transport)
   const [cameraZoom, setCameraZoom] = useState<number>(() => {
     const saved = localStorage.getItem('cameraZoom');
     return saved ? parseFloat(saved) : 1.0;
@@ -33,97 +39,101 @@ export const OverlayView: React.FC = () => {
     return saved ? parseInt(saved) : 0;
   });
 
-  // Get background color based on type
   const getBgColor = () => {
     switch (bgType) {
-      case 'green': return '#00ff00';
-      case 'magenta': return '#ff00ff';
-      case 'blue': return '#0000ff';
+      case 'green':       return '#00ff00';
+      case 'magenta':     return '#ff00ff';
+      case 'blue':        return '#0000ff';
       case 'transparent': return 'transparent';
-      default: return '#00ff00';
+      default:            return '#00ff00';
     }
   };
 
-  // 1. Storage Sync Listener
+  // 1. BroadcastChannel transport subscription — receives commands from the Dashboard window
   useEffect(() => {
+    const transport: AnimationTransport = typeof BroadcastChannel !== 'undefined'
+      ? new BroadcastChannelTransport()
+      : new FallbackAnimationTransport();
+
+    transportRef.current = transport;
+    const runtime = runtimeRef.current;
+
+    const unsubscribe = transport.subscribe((msg) => {
+      const { payload } = msg;
+
+      switch (payload.type) {
+        case 'emotion':
+          runtime.setEmotion(
+            payload.data.name,
+            payload.data.intensity,
+            payload.data.fadeInMs ?? 400
+          );
+          break;
+
+        case 'action':
+          runtime.triggerAction(payload.data.type as any, payload.data.intensity ?? 1.0);
+          break;
+
+        case 'manual':
+          runtime.setManualParameter(payload.data.parameter as any, payload.data.value);
+          break;
+
+        case 'config':
+          runtime.isSpeaking = !payload.data.enableMicLipSync;
+          break;
+
+        case 'snapshot':
+          // Apply a full snapshot of params (used for initial-sync handshake)
+          Object.entries(payload.data.parameters).forEach(([k, v]) => {
+            runtime.setManualParameter(k as any, v as number);
+          });
+          break;
+
+        case 'text':
+          setLatestThought(payload.data.content);
+          break;
+
+        case 'thought_clear':
+          setLatestThought('');
+          break;
+
+        case 'spawn_creature':
+          setActiveCreature(payload.data);
+          break;
+
+        case 'despawn_creature':
+          setActiveCreature(null);
+          break;
+
+        case 'reset':
+          runtime.reset();
+          setLatestThought('');
+          setIsSpeaking(false);
+          setActiveCreature(null);
+          break;
+      }
+    });
+
+    // Camera sync — still via localStorage storage events (cross-window camera panning)
     const handleStorage = (e: StorageEvent) => {
-      if (e.key === 'gemma_rig_event' && e.newValue) {
-        try {
-          const event = JSON.parse(e.newValue);
-          const harness = harnessRef.current;
-          switch (event.type) {
-            case 'speak':
-              if (event.word) {
-                harness.speakWord(event.word, event.rate || 1.0);
-              } else {
-                harness.speakPhoneme(event.phoneme);
-              }
-              break;
-            case 'text':
-              setLatestThought(event.content);
-              break;
-            case 'thought_clear':
-              setLatestThought('');
-              break;
-            case 'isSpeaking':
-              harness.isSpeaking = event.value;
-              setIsSpeaking(event.value);
-              if (!event.value) {
-                harness.setTarget('mouthOpen', 0);
-                harness.setTarget('equalizerVolume', 0);
-              }
-              break;
-            case 'rig':
-              harness.setTarget(event.parameter, event.value);
-              break;
-            case 'emotion':
-              harness.setEmotion(event.emotion, event.intensity);
-              break;
-            case 'action':
-              harness.triggerAction(event.action);
-              break;
-            case 'spawn_creature':
-              setActiveCreature(event.creature);
-              break;
-            case 'despawn_creature':
-              setActiveCreature(null);
-              break;
-            case 'reset':
-              harness.reset();
-              setLatestThought('');
-              setIsSpeaking(false);
-              setActiveCreature(null);
-              break;
-          }
-        } catch (err) {
-          console.error("Failed to parse storage event:", err);
-        }
-      }
-      
-      // Sync camera changes in real-time from dashboard window
-      if (e.key === 'cameraZoom' && e.newValue) {
-        setCameraZoom(parseFloat(e.newValue));
-      }
-      if (e.key === 'cameraX' && e.newValue) {
-        setCameraX(parseInt(e.newValue));
-      }
-      if (e.key === 'cameraY' && e.newValue) {
-        setCameraY(parseInt(e.newValue));
-      }
+      if (e.key === 'cameraZoom' && e.newValue) setCameraZoom(parseFloat(e.newValue));
+      if (e.key === 'cameraX'    && e.newValue) setCameraX(parseInt(e.newValue));
+      if (e.key === 'cameraY'    && e.newValue) setCameraY(parseInt(e.newValue));
     };
 
     window.addEventListener('storage', handleStorage);
-    return () => window.removeEventListener('storage', handleStorage);
+
+    return () => {
+      unsubscribe();
+      transport.close();
+      window.removeEventListener('storage', handleStorage);
+    };
   }, []);
 
-  // 2. Animation loop for character physics & sways
+  // 2. Native-rate animation loop — decoupled from React renders
   const animate = (time: number) => {
-    if (prevTimeRef.current !== null) {
-      const dt = (time - prevTimeRef.current) / 1000;
-      harnessRef.current.update(dt);
-      setParams({ ...harnessRef.current.getParameters() });
-    }
-    prevTimeRef.current = time;
+    runtimeRef.current.update(time, null);
+    currentParamsRef.current = runtimeRef.current.getParameters();
     requestRef.current = requestAnimationFrame(animate);
   };
 
@@ -134,12 +144,19 @@ export const OverlayView: React.FC = () => {
     };
   }, []);
 
-  // Auto-hide controls bar after 4 seconds of mouse inactivity
+  // 3. Throttled 10 Hz UI state sync
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setParams({ ...runtimeRef.current.getParameters() });
+      setIsSpeaking(runtimeRef.current.isSpeaking);
+    }, 100);
+    return () => clearInterval(interval);
+  }, []);
+
+  // 4. Auto-hide controls bar after 4 seconds of mouse inactivity
   useEffect(() => {
     if (!showControls) return;
-    const timer = setTimeout(() => {
-      setShowControls(false);
-    }, 4000);
+    const timer = setTimeout(() => setShowControls(false), 4000);
     return () => clearTimeout(timer);
   }, [showControls, bgType, characterScale]);
 
@@ -245,7 +262,8 @@ export const OverlayView: React.FC = () => {
         }}
       >
         <ChefCharacter 
-          params={params} 
+          params={params}
+          paramsRef={currentParamsRef}
           activeCreature={activeCreature} 
           cameraZoom={cameraZoom}
           cameraX={cameraX}

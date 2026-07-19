@@ -2,9 +2,11 @@ import os
 import re
 import time
 import gc
+import json
 import threading
 from typing import Generator, Dict, Any, Callable
 from llama_cpp import Llama
+from animation_schema import validate_and_normalize_animation_data
 
 class GemmaRunner:
     def __init__(self):
@@ -217,46 +219,33 @@ class GemmaRunner:
         system_content = (
             "You are the autonomous movement, physics, and animation processor for Chef Gemma, a holographic VTuber character confined behind a glass screen.\n"
             "Your sole responsibility is to decide Chef Gemma's physical adjustments, posture, weight shifts, facial expressions, and joint orientations to make her animation feel organic, responsive, and incredibly life-like.\n"
-            "You must NOT generate any dialogue, spoken text, or speech outputs. Your response must consist ONLY of a single thought block enclosed in <thought>...</thought>.\n\n"
-            "In your monologue, describe her physical awareness, grid coordinates, balance sensors, joint limits, muscle tensions, breathing cycles, or reaction to her digital kitchen environment (such as coordinate sways, spatula balance, or companion presence).\n"
-            "Within the thought block, you must command physical movements and state adjustments using the following bracketed formats:\n"
-            "1. Emotion shift: [emotion: EMOTION_NAME, intensity: 0.0-1.0] (Supported: joy, surprise, sorrow, anger, thinking, neutral)\n"
-            "2. Action trigger: [action: ACTION_NAME] (Supported: nod, shake_head, laugh, look_left, look_right, look_center, blush, sigh)\n"
-            "3. Micro rig parameter override: [rig: PARAM_NAME=VALUE, PARAM_NAME=VALUE] to directly set physical values. You can command multiple parameter adjustments in a single tag.\n\n"
-            "Supported Rig Parameters & Ranges:\n"
-            "- headYaw (-1.0 to 1.0: positive is looking left/right sway)\n"
-            "- headPitch (-1.0 to 1.0: positive is looking up, negative down)\n"
-            "- headRoll (-1.0 to 1.0: tilt head left/right)\n"
-            "- eyeBallX (-1.0 to 1.0: horizontal gaze)\n"
-            "- eyeBallY (-1.0 to 1.0: vertical gaze)\n"
-            "- browLY (-1.0 to 1.0: left eyebrow height)\n"
-            "- browRY (-1.0 to 1.0: right eyebrow height)\n"
-            "- mouthOpen (0.0 to 1.0: mouth opening scale)\n"
-            "- mouthForm (-1.0 to 1.0: negative is frown/neutral, positive is smile)\n"
-            "- blush (0.0 to 1.0: cheek redness)\n"
-            "- armLY (0.0 to 1.0: left arm rest/raise)\n"
-            "- armRY (0.0 to 1.0: right arm spatula raise)\n"
-            "- pupilSize (0.5 to 1.0: dilated/shocked pupils)\n\n"
-            "Example Output 1:\n"
-            "<thought>\n"
-            "I feel a slight misalignment in my vertical gyroscope. The holographic stove is emitting heat vectors, causing a thermal draft from the bottom left.\n"
-            "I should tilt my head slightly to the left, look towards the digital counter, and express a gentle smile as I balance the spatula.\n"
-            "[emotion: joy, intensity: 0.75]\n"
-            "[rig: headRoll=-0.25, headYaw=-0.3, eyeBallX=-0.4, eyeBallY=-0.2, mouthForm=0.6, armRY=0.4]\n"
-            "</thought>\n\n"
-            "Example Output 2:\n"
-            "<thought>\n"
-            "Monitoring active coordinate grids. A holographic companion has spawned on the coordinate plane x=290. Devo calibrare my gaze sensors to lock onto it.\n"
-            "Let's look down and to the right, raised left eyebrow to show curious observation, and tilt head to align scanning optics.\n"
-            "[emotion: thinking, intensity: 0.85]\n"
-            "[action: look_right]\n"
-            "[rig: headPitch=-0.4, headYaw=0.75, eyeBallX=0.8, eyeBallY=-0.3, browLY=0.4, armLY=0.8]\n"
-            "</thought>"
+            "On each response, you must write a daydream monologue (visible response, English & Italian mix) expressing your cooking thoughts, coordinate geometries, and cyber counter-top awareness.\n"
+            "Immediately following the monologue, you MUST write exactly one JSON animation block enclosed inside <animation>...</animation>.\n\n"
+            "The JSON structure inside <animation>...</animation> MUST strictly follow this schema:\n"
+            "{\n"
+            "  \"emotion\": {\"name\": \"EMOTION_NAME\", \"intensity\": 0.0-1.0, \"hold_ms\": 100-10000},\n"
+            "  \"actions\": [{\"type\": \"ACTION_NAME\", \"intensity\": 0.0-1.0, \"delay_ms\": 0-5000}]\n"
+            "}\n\n"
+            "Allowed EMOTION_NAME values: joy, surprise, sorrow, anger, thinking, excited, embarrassed, smug, tired, scared, neutral\n"
+            "Allowed ACTION_NAME values: nod, shake_head, laugh, blush, sigh, wink_left, wink_right, shrug, gasp, yawn, bounce\n\n"
+            "Rules for Animation selection:\n"
+            "1. You must select only from the allowlisted emotion and action names.\n"
+            "2. Never output parameter identifiers, spring values, or raw javascript.\n"
+            "3. Use actions selectively. Do not attach an action to every sentence; prefer a single meaningful action over a list of decorative ones.\n"
+            "4. Example: winking when teasing, yawning when tired, gasping on surprise.\n\n"
+            "Example output 1:\n"
+            "Devo calibrare the exact heat vector of this holographic stove. Mamma mia, the flour coordinate values are scattering!\n\n"
+            "<animation>\n"
+            "{\"emotion\": {\"name\": \"excited\", \"intensity\": 0.85}, \"actions\": [{\"type\": \"bounce\", \"intensity\": 0.65}]}\n"
+            "</animation>\n\n"
+            "Example output 2:\n"
+            "A cup of digital saffron, a pinch of code... and now we let the soufflé rise. Spero che non superi the buffer limit, or it will collapse.\n\n"
+            "<animation>\n"
+            "{\"emotion\": {\"name\": \"tired\", \"intensity\": 0.7}, \"actions\": [{\"type\": \"yawn\", \"intensity\": 0.85, \"delay_ms\": 150}]}\n"
+            "</animation>"
         )
-        
+
         messages = []
-        
-        # Truncate history to last 4 turns to avoid KV cache context overflow
         trimmed_history = history[-4:]
         for msg in trimmed_history:
             messages.append(msg)
@@ -264,21 +253,21 @@ class GemmaRunner:
         combined_prompt = f"[System Instructions]\n{system_content}\n\n[User Request]\n{prompt}"
         messages.append({"role": "user", "content": combined_prompt})
         
-        # Read llama_cpp stream output to parse thoughts and tags
-        in_thought = False
-        in_bracket = False
-        thought_accumulated = ""
+        in_animation = False
+        animation_accumulated = ""
+        dialogue_accumulated = ""
         full_text = ""
         parsed_index = 0
+        dialogue_started = False
         
         self.lock.acquire()
         try:
             response_stream = self.model.create_chat_completion(
                 messages=messages,
                 max_tokens=512,
-                temperature=0.85,  # tuned for creativity
-                top_p=0.92,  # tuned for creativity
-                repeat_penalty=1.15,  # prevent token loop traps
+                temperature=0.85,
+                top_p=0.92,
+                repeat_penalty=1.15,
                 stream=True
             )
             
@@ -294,172 +283,87 @@ class GemmaRunner:
                     while parsed_index < len(full_text):
                         if cancel_event and cancel_event.is_set():
                             break
-                        if in_thought:
-                            # Look for </thought> tag
-                            if full_text[parsed_index:].startswith("</thought>"):
-                                in_thought = False
-                                
-                                # Parse emotions and actions out of the thought block if any
-                                emotions = re.findall(r'\[emotion:\s*(\w+),\s*intensity:\s*([0-9.]+)\]', thought_accumulated)
-                                for emo_name, emo_int in emotions:
-                                    yield {
-                                        "type": "emotion",
-                                        "emotion": emo_name,
-                                        "intensity": float(emo_int)
-                                    }
-                                    
-                                actions = re.findall(r'\[action:\s*(\w+)\]', thought_accumulated)
-                                for act_name in actions:
-                                    yield {
-                                        "type": "action",
-                                        "action": act_name
-                                    }
-                                    
-                                # Parse rig overrides
-                                rig_matches = re.findall(r'\[rig:\s*([^\]]+)\]', thought_accumulated)
-                                for rig_match in rig_matches:
-                                    parts = rig_match.split(',')
-                                    for part in parts:
-                                        if '=' in part:
-                                            k, v = part.split('=')
-                                            k = k.strip()
-                                            try:
-                                                v = float(v.strip())
-                                                yield {
-                                                    "type": "rig",
-                                                    "parameter": k,
-                                                    "value": v
-                                                }
-                                            except ValueError:
-                                                pass
-                                    
-                                # Clean thought buffer of tags to display only thoughts
-                                clean_thought = re.sub(r'\[[^\]]*\]', '', thought_accumulated).strip()
-                                yield {"type": "thought_end", "content": clean_thought}
-                                thought_accumulated = ""
-                                parsed_index += len("</thought>")
-                                in_bracket = False
-                            else:
-                                char = full_text[parsed_index]
-                                thought_accumulated += char
-                                if char == "[":
-                                    in_bracket = True
-                                elif char == "]":
-                                    in_bracket = False
-                                else:
-                                    if not in_bracket:
-                                        yield {"type": "thought_delta", "content": char}
-                                parsed_index += 1
-                        else:
-                            # Look for <thought> tag
-                            if full_text[parsed_index:].startswith("<thought>"):
-                                in_thought = True
-                                in_bracket = False
-                                yield {"type": "thought_start", "content": ""}
-                                parsed_index += len("<thought>")
-                            else:
-                                # Discard any text outside of thought block
-                                parsed_index += 1
-                                
-            # Flush any remaining text if the generation finished and we still have unparsed characters
-            while parsed_index < len(full_text):
-                if in_thought:
-                    if full_text[parsed_index:].startswith("</thought>"):
-                        in_thought = False
-                        
-                        # Parse emotions and actions out of the thought block if any
-                        emotions = re.findall(r'\[emotion:\s*(\w+),\s*intensity:\s*([0-9.]+)\]', thought_accumulated)
-                        for emo_name, emo_int in emotions:
-                            yield {
-                                        "type": "emotion",
-                                        "emotion": emo_name,
-                                        "intensity": float(emo_int)
-                            }
                             
-                        actions = re.findall(r'\[action:\s*(\w+)\]', thought_accumulated)
-                        for act_name in actions:
-                            yield {
-                                        "type": "action",
-                                        "action": act_name
-                            }
-                            
-                        # Parse rig overrides
-                        rig_matches = re.findall(r'\[rig:\s*([^\]]+)\]', thought_accumulated)
-                        for rig_match in rig_matches:
-                            parts = rig_match.split(',')
-                            for part in parts:
-                                if '=' in part:
-                                    k, v = part.split('=')
-                                    k = k.strip()
-                                    try:
-                                        v = float(v.strip())
+                        if in_animation:
+                            # Look for </animation> tag
+                            if full_text[parsed_index:].startswith("</animation>"):
+                                in_animation = False
+                                parsed_index += len("</animation>")
+                                
+                                # Validate and extract JSON
+                                try:
+                                    raw_json = json.loads(animation_accumulated.strip())
+                                    validated = validate_and_normalize_animation_data(raw_json)
+                                    
+                                    # Yield validated triggers
+                                    if validated.get("emotion"):
                                         yield {
-                                            "type": "rig",
-                                            "parameter": k,
-                                            "value": v
+                                            "type": "emotion",
+                                            "emotion": validated["emotion"]["name"],
+                                            "intensity": validated["emotion"]["intensity"]
                                         }
-                                    except ValueError:
-                                        pass
-                            
-                        clean_thought = re.sub(r'\[[^\]]*\]', '', thought_accumulated).strip()
-                        yield {"type": "thought_end", "content": clean_thought}
-                        thought_accumulated = ""
-                        parsed_index += len("</thought>")
-                        in_bracket = False
-                    else:
-                        char = full_text[parsed_index]
-                        thought_accumulated += char
-                        if char == "[":
-                            in_bracket = True
-                        elif char == "]":
-                            in_bracket = False
+                                    for act in validated.get("actions", []):
+                                        yield {
+                                            "type": "action",
+                                            "action": act["type"]
+                                        }
+                                except Exception as err:
+                                    print(f"[PARSER ERROR] Failed to parse/validate animation JSON: {err}")
+                                    # Fallback neutral
+                                    yield {"type": "emotion", "emotion": "neutral", "intensity": 1.0}
+                                
+                                animation_accumulated = ""
+                            else:
+                                animation_accumulated += full_text[parsed_index]
+                                parsed_index += 1
                         else:
-                            if not in_bracket:
+                            # Look for <animation> tag starting
+                            if full_text[parsed_index:].startswith("<animation>"):
+                                in_animation = True
+                                parsed_index += len("<animation>")
+                                
+                                # Close dialogue stream
+                                if dialogue_started:
+                                    yield {"type": "thought_end", "content": dialogue_accumulated.strip()}
+                                    dialogue_started = False
+                            else:
+                                # Dialogue stream character
+                                char = full_text[parsed_index]
+                                if not dialogue_started:
+                                    yield {"type": "thought_start", "content": ""}
+                                    dialogue_started = True
+                                
+                                dialogue_accumulated += char
                                 yield {"type": "thought_delta", "content": char}
-                        parsed_index += 1
-                else:
-                    parsed_index += 1
-            
-            # If we finished parsing and are still in thought, force close it
-            if in_thought:
-                in_thought = False
+                                parsed_index += 1
+
+            # Cleanup flush at end of stream
+            if dialogue_started:
+                yield {"type": "thought_end", "content": dialogue_accumulated.strip()}
                 
-                # Parse emotions and actions out of the partial thought block if any
-                emotions = re.findall(r'\[emotion:\s*(\w+),\s*intensity:\s*([0-9.]+)\]', thought_accumulated)
-                for emo_name, emo_int in emotions:
-                    yield {
-                        "type": "emotion",
-                        "emotion": emo_name,
-                        "intensity": float(emo_int)
-                    }
-                    
-                actions = re.findall(r'\[action:\s*(\w+)\]', thought_accumulated)
-                for act_name in actions:
-                    yield {
-                        "type": "action",
-                        "action": act_name
-                    }
-                    
-                # Parse rig overrides
-                rig_matches = re.findall(r'\[rig:\s*([^\]]+)\]', thought_accumulated)
-                for rig_match in rig_matches:
-                    parts = rig_match.split(',')
-                    for part in parts:
-                        if '=' in part:
-                            k, v = part.split('=')
-                            k = k.strip()
-                            try:
-                                v = float(v.strip())
-                                yield {
-                                    "type": "rig",
-                                    "parameter": k,
-                                    "value": v
-                                }
-                            except ValueError:
-                                pass
-                
-                clean_thought = re.sub(r'\[[^\]]*\]', '', thought_accumulated).strip()
-                yield {"type": "thought_end", "content": clean_thought}
+            if in_animation and animation_accumulated.strip():
+                # Stream cut off mid-animation: try parsing whatever was accumulated
+                try:
+                    # Append missing brace if cut off
+                    cleaned = animation_accumulated.strip()
+                    if not cleaned.endswith("}"):
+                        cleaned += "}"
+                    raw_json = json.loads(cleaned)
+                    validated = validate_and_normalize_animation_data(raw_json)
+                    if validated.get("emotion"):
+                        yield {
+                            "type": "emotion",
+                            "emotion": validated["emotion"]["name"],
+                            "intensity": validated["emotion"]["intensity"]
+                        }
+                    for act in validated.get("actions", []):
+                        yield {
+                            "type": "action",
+                            "action": act["type"]
+                        }
+                except Exception:
+                    pass
+                                    
         finally:
             self.lock.release()
             if cancel_event:
