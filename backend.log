@@ -1,10 +1,10 @@
 INFO:     Will watch for changes in these directories: ['/Users/bozoegg/Desktop/vtuber-engine']
 INFO:     Uvicorn running on http://127.0.0.1:8000 (Press CTRL+C to quit)
-INFO:     Started reloader process [8160] using WatchFiles
-INFO:     Started server process [8192]
+INFO:     Started reloader process [9665] using WatchFiles
+INFO:     Started server process [9697]
 INFO:     Waiting for application startup.
 INFO:     Application startup complete.
-INFO:     127.0.0.1:49340 - "WebSocket /ws" [accepted]
+INFO:     127.0.0.1:49564 - "WebSocket /ws" [accepted]
 INFO:     connection open
 /Users/bozoegg/.pyenv/versions/3.13.6/lib/python3.13/site-packages/huggingface_hub/utils/_validators.py:205: UserWarning: The `local_dir_use_symlinks` argument is deprecated and ignored in `hf_hub_download`. Downloading to a local directory does not use symlinks anymore.
   warnings.warn(
@@ -14,13 +14,4 @@ llama_kv_cache: the V embeddings have different sizes across layers and FA is no
 WebSocket client connected.
 Triggering model load...
 WebSocket client disconnected.
-INFO:     127.0.0.1:49345 - "GET /status HTTP/1.1" 200 OK
-INFO:     127.0.0.1:49376 - "WebSocket /ws" [accepted]
-INFO:     connection open
-WebSocket client connected.
-Triggering model load...
-Received prompt (mode=mock): Genera il prossimo monologo di Gemma. Parla del tuo mondo o di ricette magiche.
-WebSocket client disconnected.
-INFO:     127.0.0.1:49475 - "GET /status HTTP/1.1" 200 OK
-INFO:     127.0.0.1:49481 - "GET /status HTTP/1.1" 200 OK
-INFO:     127.0.0.1:49488 - "GET /status HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49568 - "GET /status HTTP/1.1" 200 OK

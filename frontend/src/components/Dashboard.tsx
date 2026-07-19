@@ -657,13 +657,19 @@ export const Dashboard: React.FC = () => {
       setThoughtDelta(randomThought);
       sendRigEvent({ type: 'text', content: randomThought });
       
+      // Speak the offline fallback thought if TTS is enabled
+      if (enableTTSRef.current) {
+        ttsQueueRef.current.push(randomThought);
+        speakNextSentence();
+      }
+      
       if (bubbleTimeoutRef.current) clearTimeout(bubbleTimeoutRef.current);
       bubbleTimeoutRef.current = setTimeout(() => {
         setThoughtDelta('');
         setLatestThought(randomThought);
         sendRigEvent({ type: 'thought_clear' });
         resetDaydreamTimer();
-      }, 5000);
+      }, 8000);
     }
   };
 
@@ -733,6 +739,9 @@ export const Dashboard: React.FC = () => {
             device: msg.device,
             status: msg.loaded ? 'Model ready' : msg.loading ? 'Downloading...' : 'Model not loaded'
           }));
+          if (msg.loaded) {
+            setConnectionMode('live');
+          }
           break;
           
         case 'load_progress':
@@ -746,6 +755,7 @@ export const Dashboard: React.FC = () => {
           
         case 'load_success':
           addSysLog("[NEURAL] Gemma 4 model loaded successfully.");
+          setConnectionMode('live');
           break;
         case 'load_error':
           addSysLog(`[ERROR] HuggingFace loading failed: ${msg.message}`);
