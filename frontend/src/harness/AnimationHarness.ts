@@ -44,20 +44,20 @@ interface SpringState {
 
 export class AnimationHarness {
   private springSettings = {
-    head: { stiffness: 125, damping: 8.5 },
-    body: { stiffness: 70, damping: 6.5 },
-    eyes: { stiffness: 220, damping: 11.5 },
-    mouth: { stiffness: 180, damping: 20 }, // Critically damped (zeta ~0.75) for smooth visemes
-    hair: { stiffness: 85, damping: 3.8 },
-    hat: { stiffness: 70, damping: 3.2 },
-    scarf: { stiffness: 90, damping: 3.5 },
-    arms: { stiffness: 55, damping: 8.5 },
-    general: { stiffness: 90, damping: 12 }
+    head: { stiffness: 95, damping: 9.0 },
+    body: { stiffness: 50, damping: 7.5 },
+    eyes: { stiffness: 260, damping: 15.0 },
+    mouth: { stiffness: 180, damping: 15.0 },
+    hair: { stiffness: 55, damping: 2.8 },
+    hat: { stiffness: 45, damping: 2.5 },
+    scarf: { stiffness: 60, damping: 3.0 },
+    arms: { stiffness: 45, damping: 9.0 },
+    general: { stiffness: 80, damping: 10.0 }
   };
 
   private states: Record<keyof RigParameters, SpringState>;
   
-  // Procedural timers
+  // Procedural timers & ambient variables
   private breathPhase = 0;
   private blinkTimer = 0;
   private blinkDuration = 0;
@@ -65,6 +65,14 @@ export class AnimationHarness {
   
   private saccadeTimer = 0;
   private microMoveTimer = 0;
+
+  // Ambient attention offsets & Lissajous variables
+  private ambientHeadYaw = 0;
+  private ambientHeadPitch = 0;
+  private targetHeadYawOffset = 0;
+  private targetHeadPitchOffset = 0;
+  private ambientEyeX = 0;
+  private ambientEyeY = 0;
   
   // Speaking status
   public isSpeaking = false;
@@ -115,6 +123,13 @@ export class AnimationHarness {
     this.saccadeTimer = Math.random() * 2 + 1;
     this.microMoveTimer = Math.random() * 3 + 1;
     
+    this.ambientHeadYaw = 0;
+    this.ambientHeadPitch = 0;
+    this.targetHeadYawOffset = 0;
+    this.targetHeadPitchOffset = 0;
+    this.ambientEyeX = 0;
+    this.ambientEyeY = 0;
+
     this.lastHeadRoll = 0;
     this.lastHeadYaw = 0;
     this.lastBodyRoll = 0;
@@ -149,6 +164,12 @@ export class AnimationHarness {
     this.phonemeQueue = [];
     this.mouthCloseDelay = 0; // Cancel close delay on new word
     
+    // Add natural head-nod and posture emphasis impulse on word start
+    const isVowelEmphasis = /^[aeiou]/i.test(word);
+    this.states['headPitch'].current += (isVowelEmphasis ? 0.08 : 0.04);
+    this.states['headYaw'].current += (Math.random() - 0.5) * 0.03;
+    this.states['bodyYaw'].current -= (Math.random() - 0.5) * 0.02;
+
     const w = word.toLowerCase().replace(/[^a-z]/g, '');
     if (!w) return;
 
@@ -368,10 +389,10 @@ export class AnimationHarness {
     // 2. Periodic Blinking
     this.updateBlinking(dt);
 
-    // 3. Eye Saccades
+    // 3. Eye Saccades (creates minor ambient micro-adjustments)
     this.updateSaccades(dt);
 
-    // 4. Micro-movements
+    // 4. Micro-movements (attention shifts)
     this.updateMicroMovements(dt);
 
     // 5. Lip Sync & Speaking Gestures
@@ -474,9 +495,35 @@ export class AnimationHarness {
       else if (k === 'hatSway') settings = this.springSettings.hat;
       else if (k === 'scarfSway') settings = this.springSettings.scarf;
       
+      // Combine base target with smooth procedural and ambient offsets
       let target = state.target;
-      if (k === 'headPitch') target += breathingPitch;
-      if (k === 'bodyPitch') target += breathingBodyY;
+      
+      if (k === 'headYaw') {
+        target += this.ambientHeadYaw + Math.sin(this.breathPhase * 0.3) * 0.03;
+      }
+      if (k === 'headPitch') {
+        target += this.ambientHeadPitch + breathingPitch + Math.cos(this.breathPhase * 0.25) * 0.02;
+      }
+      if (k === 'headRoll') {
+        target += Math.sin(this.breathPhase * 0.17) * 0.02;
+      }
+      if (k === 'bodyYaw') {
+        // Body trails head yaw smoothly
+        target += this.states['headYaw'].current * 0.2 + Math.sin(this.breathPhase * 0.2) * 0.02;
+      }
+      if (k === 'bodyPitch') {
+        target += breathingBodyY + Math.cos(this.breathPhase * 0.15) * 0.01;
+      }
+      if (k === 'bodyRoll') {
+        // Body rolls opposite of head roll to maintain weight center of gravity!
+        target += -this.states['headRoll'].current * 0.15;
+      }
+      if (k === 'eyeBallX') {
+        target += this.ambientEyeX;
+      }
+      if (k === 'eyeBallY') {
+        target += this.ambientEyeY;
+      }
       
       const solved = this.solveSpring(state.current, target, state.velocity, settings.stiffness, settings.damping, dt);
       state.current = solved.current;
@@ -577,37 +624,38 @@ export class AnimationHarness {
   private updateSaccades(dt: number) {
     this.saccadeTimer -= dt;
     if (this.saccadeTimer <= 0) {
+      // Tiny micro-saccades around the base gaze point
       const rand = Math.random();
-      if (rand < 0.65) {
-        this.states['eyeBallX'].target = 0.0;
-        this.states['eyeBallY'].target = 0.0;
-      } else if (rand < 0.90) {
-        this.states['eyeBallX'].target = (Math.random() - 0.5) * 0.45;
-        this.states['eyeBallY'].target = (Math.random() - 0.5) * 0.25;
+      if (rand < 0.7) {
+        this.ambientEyeX = 0;
+        this.ambientEyeY = 0;
       } else {
-        this.states['eyeBallX'].target = (Math.random() - 0.5) * 0.9;
-        this.states['eyeBallY'].target = (Math.random() - 0.5) * 0.45;
+        // Very small gaze shifts
+        this.ambientEyeX = (Math.random() - 0.5) * 0.12;
+        this.ambientEyeY = (Math.random() - 0.5) * 0.08;
       }
-      this.saccadeTimer = Math.random() * 2.2 + 0.8;
+      this.saccadeTimer = Math.random() * 2.5 + 1.0;
     }
   }
 
   private updateMicroMovements(dt: number) {
     this.microMoveTimer -= dt;
     if (this.microMoveTimer <= 0) {
-      this.states['headYaw'].target += (Math.random() - 0.5) * 0.12;
-      this.states['headPitch'].target += (Math.random() - 0.5) * 0.08;
-      this.states['headRoll'].target += (Math.random() - 0.5) * 0.06;
-      
-      this.states['bodyYaw'].target = this.states['headYaw'].target * 0.25;
-      this.states['bodyRoll'].target = -this.states['headRoll'].target * 0.15;
-      
-      this.states['headYaw'].target = Math.max(-0.35, Math.min(0.35, this.states['headYaw'].target));
-      this.states['headPitch'].target = Math.max(-0.25, Math.min(0.25, this.states['headPitch'].target));
-      this.states['headRoll'].target = Math.max(-0.18, Math.min(0.18, this.states['headRoll'].target));
-      
-      this.microMoveTimer = Math.random() * 1.8 + 1.2;
+      // Soft ambient attention shifts (looking slightly around)
+      const rand = Math.random();
+      if (rand < 0.5) {
+        this.targetHeadYawOffset = 0;
+        this.targetHeadPitchOffset = 0;
+      } else {
+        this.targetHeadYawOffset = (Math.random() - 0.5) * 0.08;
+        this.targetHeadPitchOffset = (Math.random() - 0.5) * 0.05;
+      }
+      this.microMoveTimer = Math.random() * 4 + 3; // Shift attention every 3 to 7 seconds
     }
+
+    // Smoothly low-pass filter the ambient attention offsets
+    this.ambientHeadYaw += (this.targetHeadYawOffset - this.ambientHeadYaw) * dt * 2.0;
+    this.ambientHeadPitch += (this.targetHeadPitchOffset - this.ambientHeadPitch) * dt * 2.0;
   }
 
   public setEmotion(emotion: string, intensity: number = 1.0) {

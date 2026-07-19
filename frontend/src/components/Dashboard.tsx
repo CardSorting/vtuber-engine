@@ -5,7 +5,8 @@ import { ChefCharacter } from './chef/ChefCharacter';
 import type { Creature } from './chef/ChefCharacter';
 import { 
   Settings, Brain, Radio, 
-  Cpu, Sliders, RefreshCw, Terminal, ExternalLink
+  Cpu, Sliders, RefreshCw, Terminal, ExternalLink,
+  ArrowUp, ArrowDown, ArrowLeft, ArrowRight, ZoomIn, ZoomOut
 } from 'lucide-react';
 
 interface Particle {
@@ -165,6 +166,32 @@ export const Dashboard: React.FC = () => {
   const [manualOverride, setManualOverride] = useState(false);
   const [enableCursorTracking, setEnableCursorTracking] = useState(true);
   const [enableMicLipSync, setEnableMicLipSync] = useState(false);
+
+  // Persistent Camera Settings
+  const [cameraZoom, setCameraZoom] = useState<number>(() => {
+    const saved = localStorage.getItem('cameraZoom');
+    return saved ? parseFloat(saved) : 1.0;
+  });
+  const [cameraX, setCameraX] = useState<number>(() => {
+    const saved = localStorage.getItem('cameraX');
+    return saved ? parseInt(saved) : 0;
+  });
+  const [cameraY, setCameraY] = useState<number>(() => {
+    const saved = localStorage.getItem('cameraY');
+    return saved ? parseInt(saved) : 0;
+  });
+
+  useEffect(() => {
+    localStorage.setItem('cameraZoom', cameraZoom.toString());
+  }, [cameraZoom]);
+
+  useEffect(() => {
+    localStorage.setItem('cameraX', cameraX.toString());
+  }, [cameraX]);
+
+  useEffect(() => {
+    localStorage.setItem('cameraY', cameraY.toString());
+  }, [cameraY]);
 
   // Settings & Connection States
   const enableMicLipSyncRef = useRef(false);
@@ -389,6 +416,22 @@ export const Dashboard: React.FC = () => {
           setLastAction(msg.action);
           sendRigEvent({ type: 'action', action: msg.action });
           addSysLog(`[IMPULSE] Physical action trigger received: ${msg.action.toUpperCase()}`);
+          break;
+
+        case 'speak':
+          harnessRef.current.speakWord(msg.word, msg.rate || 1.0);
+          sendRigEvent({ type: 'speak', word: msg.word, rate: msg.rate || 1.0 });
+          addSysLog(`[SPEECH] Lipsync word: "${msg.word}"`);
+          break;
+
+        case 'isSpeaking':
+          harnessRef.current.isSpeaking = msg.value;
+          sendRigEvent({ type: 'isSpeaking', value: msg.value });
+          if (!msg.value) {
+            harnessRef.current.setTarget('mouthOpen', 0);
+            harnessRef.current.setTarget('equalizerVolume', 0);
+          }
+          addSysLog(`[SPEECH] Speaking state shifted to ${msg.value ? 'ACTIVE' : 'IDLE'}`);
           break;
 
         case 'done':
@@ -1058,6 +1101,60 @@ export const Dashboard: React.FC = () => {
               </label>
             </div>
           </div>
+
+          <div className="setting-group">
+            <label>Camera Coordinates & Zoom</label>
+            <div className="range-row" style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginTop: '8px' }}>
+              <div className="range-item" style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                <span className="label-text" style={{ fontSize: '12px', color: '#94a3b8' }}>Scale Zoom: {(cameraZoom * 100).toFixed(0)}%</span>
+                <input
+                  type="range"
+                  min="0.3"
+                  max="2.5"
+                  step="0.05"
+                  value={cameraZoom}
+                  onChange={(e) => setCameraZoom(parseFloat(e.target.value))}
+                  style={{ width: '100%', accentColor: 'var(--color-primary)' }}
+                />
+              </div>
+              <div className="range-item" style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                <span className="label-text" style={{ fontSize: '12px', color: '#94a3b8' }}>Horizontal Pan (X): {cameraX}px</span>
+                <input
+                  type="range"
+                  min="-250"
+                  max="250"
+                  step="1"
+                  value={cameraX}
+                  onChange={(e) => setCameraX(parseInt(e.target.value))}
+                  style={{ width: '100%', accentColor: 'var(--color-cyan)' }}
+                />
+              </div>
+              <div className="range-item" style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                <span className="label-text" style={{ fontSize: '12px', color: '#94a3b8' }}>Vertical Pan (Y): {cameraY}px</span>
+                <input
+                  type="range"
+                  min="-300"
+                  max="300"
+                  step="1"
+                  value={cameraY}
+                  onChange={(e) => setCameraY(parseInt(e.target.value))}
+                  style={{ width: '100%', accentColor: 'var(--color-cyan)' }}
+                />
+              </div>
+              <button 
+                type="button" 
+                onClick={() => {
+                  setCameraZoom(1.0);
+                  setCameraX(0);
+                  setCameraY(0);
+                }} 
+                className="glass-btn btn-sec"
+                style={{ alignSelf: 'flex-start', marginTop: '4px', padding: '6px 12px', fontSize: '12px' }}
+              >
+                Reset Camera
+              </button>
+            </div>
+          </div>
         </div>
       )}
 
@@ -1102,8 +1199,121 @@ export const Dashboard: React.FC = () => {
             )}
           </div>
 
-          <div className="vtuber-display">
-            <ChefCharacter params={params} showSkeleton={showSkeleton} activeCreature={activeCreature} />
+          <div className="vtuber-display" style={{ position: 'relative' }}>
+            <ChefCharacter 
+              params={params} 
+              showSkeleton={showSkeleton} 
+              activeCreature={activeCreature}
+              cameraZoom={cameraZoom}
+              cameraX={cameraX}
+              cameraY={cameraY}
+              onCameraChange={(zoom, x, y) => {
+                setCameraZoom(zoom);
+                setCameraX(x);
+                setCameraY(y);
+              }}
+            />
+
+            {/* Camera Presets Toolbar */}
+            <div 
+              className="camera-presets-toolbar glass-panel" 
+              style={{
+                position: 'absolute',
+                top: '16px',
+                left: '16px',
+                right: '16px',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                padding: '6px 12px',
+                borderRadius: '12px',
+                background: 'rgba(15, 23, 42, 0.7)',
+                border: '1px solid rgba(168, 85, 247, 0.25)',
+                boxShadow: '0 4px 20px 0 rgba(0, 0, 0, 0.4)',
+                zIndex: 10,
+                backdropFilter: 'blur(6px)'
+              }}
+            >
+              <div style={{ display: 'flex', gap: '6px' }}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCameraZoom(1.8);
+                    setCameraX(0);
+                    setCameraY(120);
+                  }}
+                  className={`glass-btn ${cameraZoom === 1.8 && cameraX === 0 && cameraY === 120 ? 'btn-primary' : 'btn-sec'}`}
+                  style={{ padding: '4px 10px', fontSize: '11px', borderRadius: '6px', height: '26px' }}
+                >
+                  👤 Close Up
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCameraZoom(1.15);
+                    setCameraX(0);
+                    setCameraY(-20);
+                  }}
+                  className={`glass-btn ${cameraZoom === 1.15 && cameraX === 0 && cameraY === -20 ? 'btn-primary' : 'btn-sec'}`}
+                  style={{ padding: '4px 10px', fontSize: '11px', borderRadius: '6px', height: '26px' }}
+                >
+                  🧍 Medium
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCameraZoom(0.75);
+                    setCameraX(0);
+                    setCameraY(-70);
+                  }}
+                  className={`glass-btn ${cameraZoom === 0.75 && cameraX === 0 && cameraY === -70 ? 'btn-primary' : 'btn-sec'}`}
+                  style={{ padding: '4px 10px', fontSize: '11px', borderRadius: '6px', height: '26px' }}
+                >
+                  🎬 Full Body
+                </button>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setCameraZoom(1.0);
+                  setCameraX(0);
+                  setCameraY(0);
+                }}
+                className="glass-btn btn-sec"
+                style={{ padding: '4px 8px', fontSize: '11px', borderRadius: '6px', height: '26px', display: 'flex', alignItems: 'center', gap: '3px' }}
+                title="Reset Camera"
+              >
+                Reset
+              </button>
+            </div>
+
+            {/* Instruction Tip overlay */}
+            <div 
+              style={{
+                position: 'absolute',
+                top: '56px',
+                left: '0',
+                width: '100%',
+                display: 'flex',
+                justifyContent: 'center',
+                pointerEvents: 'none',
+                zIndex: 9
+              }}
+            >
+              <div 
+                style={{
+                  fontSize: '9.5px',
+                  color: 'rgba(255,255,255,0.45)',
+                  background: 'rgba(15, 23, 42, 0.55)',
+                  padding: '3px 10px',
+                  borderRadius: '10px',
+                  border: '1px solid rgba(255, 255, 255, 0.05)',
+                  backdropFilter: 'blur(3px)'
+                }}
+              >
+                🖱️ Right-Click + Drag to Pan | Scroll to Zoom
+              </div>
+            </div>
 
             {/* Particles */}
             {particles.map(p => (
@@ -1126,78 +1336,110 @@ export const Dashboard: React.FC = () => {
               </div>
             ))}
 
-            {/* Holographic Thought Bubble */}
-            {(thoughtDelta || latestThought) && (
-              <div 
-                className="thought-bubble speech-overlay glass-panel animation-fade" 
-                style={{
-                  position: 'absolute',
-                  top: '12%',
-                  right: '8%',
-                  maxWidth: '260px',
-                  background: 'rgba(168, 85, 247, 0.15)',
-                  border: '1.5px solid rgba(168, 85, 247, 0.45)',
-                  borderRadius: '24px',
-                  padding: '14px 18px',
-                  boxShadow: '0 8px 32px 0 rgba(168, 85, 247, 0.3), inset 0 0 10px rgba(168, 85, 247, 0.2)',
-                  zIndex: 5,
-                  backdropFilter: 'blur(8px)',
-                  color: '#f3e8ff',
-                  fontSize: '13px',
-                  lineHeight: '1.45',
-                  textAlign: 'left'
-                }}
-              >
-                {/* Connecting Circles */}
-                <div style={{
-                  position: 'absolute',
-                  bottom: '-10px',
-                  left: '25%',
-                  width: '10px',
-                  height: '10px',
-                  borderRadius: '50%',
-                  background: 'rgba(168, 85, 247, 0.35)',
-                  border: '1px solid rgba(168, 85, 247, 0.5)'
-                }} />
-                <div style={{
-                  position: 'absolute',
-                  bottom: '-18px',
-                  left: '20%',
-                  width: '6px',
-                  height: '6px',
-                  borderRadius: '50%',
-                  background: 'rgba(168, 85, 247, 0.25)',
-                  border: '1px solid rgba(168, 85, 247, 0.4)'
-                }} />
-
-                <p style={{ margin: 0, fontStyle: 'italic' }}>
-                  {thoughtDelta || latestThought}
-                  <span className="speech-cursor" />
-                </p>
-                
-                {harnessRef.current.isSpeaking && (
-                  <div className="vocal-equalizer" style={{ marginTop: '8px', display: 'flex', gap: '3px', justifyContent: 'flex-start' }}>
-                    {new Array(8).fill(0).map((_, i) => {
-                      const randomFactor = 0.3 + Math.sin(i * 0.5) * 0.5;
-                      const h = params.equalizerVolume * 18 * randomFactor;
-                      return (
-                        <span 
-                          key={i} 
-                          className="equalizer-bar" 
-                          style={{ 
-                            width: '2px',
-                            height: `${Math.max(2, h)}px`,
-                            backgroundColor: i % 2 === 0 ? '#ec4899' : '#06b6d4',
-                            display: 'inline-block',
-                            transition: 'height 0.05s ease'
-                          }} 
-                        />
-                      );
-                    })}
-                  </div>
-                )}
+            {/* Camera Floating HUD Controls */}
+            <div 
+              className="camera-hud-controls glass-panel" 
+              style={{
+                position: 'absolute',
+                bottom: '16px',
+                right: '16px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '8px',
+                padding: '10px',
+                borderRadius: '16px',
+                background: 'rgba(15, 23, 42, 0.65)',
+                border: '1px solid rgba(168, 85, 247, 0.3)',
+                boxShadow: '0 8px 32px 0 rgba(0, 0, 0, 0.5)',
+                zIndex: 10,
+                backdropFilter: 'blur(8px)'
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'center', fontSize: '10px', color: '#94a3b8', fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '2px' }}>
+                Camera
               </div>
-            )}
+              
+              {/* Pan D-Pad */}
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '4px', width: '90px', height: '90px' }}>
+                <div />
+                <button
+                  type="button"
+                  onClick={() => setCameraY(prev => Math.max(-300, prev - 10))}
+                  title="Pan Up"
+                  className="glass-btn btn-sec"
+                  style={{ padding: '0', display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: '8px' }}
+                >
+                  <ArrowUp size={16} />
+                </button>
+                <div />
+                
+                <button
+                  type="button"
+                  onClick={() => setCameraX(prev => Math.max(-250, prev - 10))}
+                  title="Pan Left"
+                  className="glass-btn btn-sec"
+                  style={{ padding: '0', display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: '8px' }}
+                >
+                  <ArrowLeft size={16} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCameraZoom(1.0);
+                    setCameraX(0);
+                    setCameraY(0);
+                  }}
+                  title="Reset Camera"
+                  className="glass-btn btn-sec"
+                  style={{ padding: '0', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '10px', fontWeight: 'bold', borderRadius: '8px' }}
+                >
+                  RST
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCameraX(prev => Math.min(250, prev + 10))}
+                  title="Pan Right"
+                  className="glass-btn btn-sec"
+                  style={{ padding: '0', display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: '8px' }}
+                >
+                  <ArrowRight size={16} />
+                </button>
+                
+                <div />
+                <button
+                  type="button"
+                  onClick={() => setCameraY(prev => Math.min(300, prev + 10))}
+                  title="Pan Down"
+                  className="glass-btn btn-sec"
+                  style={{ padding: '0', display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: '8px' }}
+                >
+                  <ArrowDown size={16} />
+                </button>
+                <div />
+              </div>
+
+              {/* Zoom Buttons */}
+              <div style={{ display: 'flex', gap: '6px', marginTop: '4px' }}>
+                <button
+                  type="button"
+                  onClick={() => setCameraZoom(prev => Math.max(0.3, parseFloat((prev - 0.1).toFixed(2))))}
+                  title="Zoom Out"
+                  className="glass-btn btn-sec"
+                  style={{ flex: 1, height: '28px', padding: '0', display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: '8px' }}
+                >
+                  <ZoomOut size={14} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCameraZoom(prev => Math.min(2.5, parseFloat((prev + 0.1).toFixed(2))))}
+                  title="Zoom In"
+                  className="glass-btn btn-sec"
+                  style={{ flex: 1, height: '28px', padding: '0', display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: '8px' }}
+                >
+                  <ZoomIn size={14} />
+                </button>
+              </div>
+            </div>
           </div>
         </section>
 

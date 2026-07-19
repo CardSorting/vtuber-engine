@@ -12,18 +12,88 @@ interface ChefCharacterProps {
   params: RigParameters;
   showSkeleton?: boolean;
   activeCreature?: Creature | null;
+  cameraZoom: number;
+  cameraX: number;
+  cameraY: number;
+  onCameraChange?: (zoom: number, x: number, y: number) => void;
 }
 
-export const ChefCharacter: React.FC<ChefCharacterProps> = ({ params, showSkeleton = false, activeCreature = null }) => {
+export const ChefCharacter: React.FC<ChefCharacterProps> = ({ 
+  params, 
+  showSkeleton = false, 
+  activeCreature = null,
+  cameraZoom = 1.0,
+  cameraX = 0,
+  cameraY = 0,
+  onCameraChange
+}) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const pixiAppRef = useRef<any>(null);
   const live2DModelRef = useRef<any>(null);
   const paramsRef = useRef(params);
+  
+  const cameraZoomRef = useRef(cameraZoom);
+  const cameraXRef = useRef(cameraX);
+  const cameraYRef = useRef(cameraY);
 
-  // Keep params ref up to date to prevent stale closures in the Pixi ticker
+  const originalWidthRef = useRef<number>(0);
+  const originalHeightRef = useRef<number>(0);
+
+  // Dragging and zoom interaction states
+  const isDraggingRef = useRef(false);
+  const dragStartRef = useRef({ x: 0, y: 0 });
+  const cameraStartRef = useRef({ x: 0, y: 0 });
+
+  const handleMouseDown = (e: React.MouseEvent) => {
+    // Right click drag, or hold Shift + left click drag to pan camera
+    if (e.button === 2 || (e.button === 0 && e.shiftKey)) {
+      e.preventDefault();
+      isDraggingRef.current = true;
+      dragStartRef.current = { x: e.clientX, y: e.clientY };
+      cameraStartRef.current = { x: cameraXRef.current, y: cameraYRef.current };
+    }
+  };
+
+  const handleMouseMove = (e: React.MouseEvent) => {
+    if (isDraggingRef.current) {
+      const dx = e.clientX - dragStartRef.current.x;
+      const dy = e.clientY - dragStartRef.current.y;
+      // Adjust panning sensitivity based on current zoom level
+      const sensitivity = 1.0 / cameraZoomRef.current;
+      const nextX = Math.max(-250, Math.min(250, cameraStartRef.current.x + dx * sensitivity));
+      const nextY = Math.max(-300, Math.min(300, cameraStartRef.current.y + dy * sensitivity));
+      onCameraChange?.(cameraZoomRef.current, nextX, nextY);
+    }
+  };
+
+  const handleMouseUp = () => {
+    isDraggingRef.current = false;
+  };
+
+  const handleWheel = (e: React.WheelEvent) => {
+    // Scroll to zoom
+    const zoomStep = 0.05;
+    const dir = e.deltaY < 0 ? 1 : -1;
+    const nextZoom = Math.max(0.3, Math.min(2.5, cameraZoomRef.current + dir * zoomStep));
+    // round to 2 decimal places to prevent float errors
+    const roundedZoom = parseFloat(nextZoom.toFixed(2));
+    onCameraChange?.(roundedZoom, cameraXRef.current, cameraYRef.current);
+  };
+
+  const handleContextMenu = (e: React.MouseEvent) => {
+    e.preventDefault(); // prevent context menu on right-click
+  };
+
+  // Keep params and camera refs up to date to prevent stale closures
   useEffect(() => {
     paramsRef.current = params;
   }, [params]);
+
+  useEffect(() => {
+    cameraZoomRef.current = cameraZoom;
+    cameraXRef.current = cameraX;
+    cameraYRef.current = cameraY;
+  }, [cameraZoom, cameraX, cameraY]);
 
   useEffect(() => {
     if (!containerRef.current) return;
@@ -60,11 +130,11 @@ export const ChefCharacter: React.FC<ChefCharacterProps> = ({ params, showSkelet
       canvas.style.display = 'block';
       containerRef.current.appendChild(canvas);
 
-      // Create the WebGL PixiJS Application
+      // Create the WebGL PixiJS Application (use transparent: true for PixiJS v5 compatibility)
       const app = new pixiGlobal.Application({
         view: canvas,
         autoStart: true,
-        backgroundAlpha: 0, // Keep transparent for OBS Pop-out overlay
+        transparent: true,
         width: 400,
         height: 500,
         antialias: true,
@@ -73,21 +143,24 @@ export const ChefCharacter: React.FC<ChefCharacterProps> = ({ params, showSkelet
       });
       pixiAppRef.current = app;
 
-      // Load Hiyori Live2D Cubism model with manual updates and manual interaction to prevent idle animation override
-      pixiGlobal.live2d.Live2DModel.from('/hiyori/hiyori_free_t08.model3.json', { autoUpdate: false, autoInteract: false }).then((model: any) => {
+      // Load Hiyori Pro Live2D model to avoid the black box rendering bug of the free model
+      pixiGlobal.live2d.Live2DModel.from('/hiyori_pro/hiyori_pro_t11.model3.json', { autoUpdate: false, autoInteract: false }).then((model: any) => {
         if (isDestroyed || app.destroyed) return;
         live2DModelRef.current = model;
 
-        // Position model in center of 400x500 viewport
-        model.x = 200;
-        model.y = 300;
+        // Store the original dimension values to prevent scale compounding
+        originalWidthRef.current = model.width;
+        originalHeightRef.current = model.height;
+
+        const baseX = 200;
+        const baseY = 300;
+
         model.anchor.set(0.5, 0.45);
 
-        // Scale model to fit the viewport nicely
-        const scaleX = 400 / model.width;
-        const scaleY = 500 / model.height;
-        const fitScale = Math.min(scaleX, scaleY) * 0.85;
-        model.scale.set(fitScale);
+        // Keep track of current interpolated camera coordinates to support smooth transitions
+        let currentZoom = cameraZoomRef.current;
+        let currentX = cameraXRef.current;
+        let currentY = cameraYRef.current;
 
         app.stage.addChild(model);
 
@@ -98,7 +171,18 @@ export const ChefCharacter: React.FC<ChefCharacterProps> = ({ params, showSkelet
           // 1. Manually update the model's timeline (motion, internal physics)
           model.update(app.ticker.elapsedMS);
 
-          // 2. Overwrite target parameters with our physical spring offsets
+          // 2. Smoothly lerp camera zoom and panning coordinates towards targets
+          const lerpSpeed = 0.12; // smooth operator camera slide
+          currentZoom += (cameraZoomRef.current - currentZoom) * lerpSpeed;
+          currentX += (cameraXRef.current - currentX) * lerpSpeed;
+          currentY += (cameraYRef.current - currentY) * lerpSpeed;
+
+          const baseScale = Math.min(400 / originalWidthRef.current, 500 / originalHeightRef.current) * 0.85;
+          model.x = baseX + currentX;
+          model.y = baseY + currentY;
+          model.scale.set(baseScale * currentZoom);
+
+          // 3. Overwrite target parameters with our physical spring offsets
           const currentParams = paramsRef.current;
           const coreModel = model.internalModel.coreModel;
 
@@ -148,16 +232,22 @@ export const ChefCharacter: React.FC<ChefCharacterProps> = ({ params, showSkelet
       }
     };
   }, []);
-
   return (
     <div 
       ref={containerRef} 
       className="vtuber-display-canvas-container" 
+      onMouseDown={handleMouseDown}
+      onMouseMove={handleMouseMove}
+      onMouseUp={handleMouseUp}
+      onMouseLeave={handleMouseUp}
+      onWheel={handleWheel}
+      onContextMenu={handleContextMenu}
       style={{ 
         width: '400px', 
         height: '500px', 
         position: 'relative',
-        background: 'transparent'
+        background: 'transparent',
+        cursor: isDraggingRef.current ? 'grabbing' : 'grab'
       }}
     >
       {/* Skeleton overlay / Telemetry HUD overlay in HTML */}
@@ -242,6 +332,60 @@ export const ChefCharacter: React.FC<ChefCharacterProps> = ({ params, showSkelet
               {activeCreature.type.toUpperCase()}
             </text>
           </svg>
+        </div>
+      )}
+
+      {/* Real-time speech VU indicator */}
+      {params.mouthOpen > 0.02 && (
+        <div style={{
+          position: 'absolute',
+          bottom: '16px',
+          left: '16px',
+          display: 'flex',
+          flexDirection: 'column-reverse',
+          alignItems: 'center',
+          gap: '3px',
+          background: 'rgba(15, 23, 42, 0.65)',
+          border: '1px solid rgba(6, 182, 212, 0.25)',
+          padding: '6px 6px',
+          borderRadius: '8px',
+          zIndex: 8,
+          pointerEvents: 'none',
+          backdropFilter: 'blur(4px)'
+        }}>
+          <div style={{ fontSize: '8px', color: 'var(--neon-cyan)', fontWeight: 'bold', fontFamily: 'monospace', textTransform: 'uppercase', letterSpacing: '0.05em', marginTop: '2px' }}>
+            VU
+          </div>
+          {new Array(6).fill(0).map((_, i) => {
+            const active = params.mouthOpen > (i * 0.15);
+            let barColor = 'rgba(255,255,255,0.08)';
+            let glow = 'none';
+            if (active) {
+              if (i < 3) {
+                barColor = 'var(--neon-cyan)';
+                glow = '0 0 6px rgba(6,182,212,0.8)';
+              } else if (i < 5) {
+                barColor = 'var(--neon-purple)';
+                glow = '0 0 6px rgba(168,85,247,0.8)';
+              } else {
+                barColor = 'var(--neon-pink)';
+                glow = '0 0 6px rgba(236,72,153,0.8)';
+              }
+            }
+            return (
+              <div 
+                key={i} 
+                style={{
+                  width: '12px',
+                  height: '4px',
+                  borderRadius: '1px',
+                  background: barColor,
+                  boxShadow: glow,
+                  transition: 'all 0.05s ease'
+                }}
+              />
+            );
+          })}
         </div>
       )}
     </div>

@@ -19,6 +19,20 @@ export const OverlayView: React.FC = () => {
   const [isSpeaking, setIsSpeaking] = useState<boolean>(false);
   const [activeCreature, setActiveCreature] = useState<Creature | null>(null);
 
+  // Synchronized Camera Settings
+  const [cameraZoom, setCameraZoom] = useState<number>(() => {
+    const saved = localStorage.getItem('cameraZoom');
+    return saved ? parseFloat(saved) : 1.0;
+  });
+  const [cameraX, setCameraX] = useState<number>(() => {
+    const saved = localStorage.getItem('cameraX');
+    return saved ? parseInt(saved) : 0;
+  });
+  const [cameraY, setCameraY] = useState<number>(() => {
+    const saved = localStorage.getItem('cameraY');
+    return saved ? parseInt(saved) : 0;
+  });
+
   // Get background color based on type
   const getBgColor = () => {
     switch (bgType) {
@@ -84,6 +98,17 @@ export const OverlayView: React.FC = () => {
         } catch (err) {
           console.error("Failed to parse storage event:", err);
         }
+      }
+      
+      // Sync camera changes in real-time from dashboard window
+      if (e.key === 'cameraZoom' && e.newValue) {
+        setCameraZoom(parseFloat(e.newValue));
+      }
+      if (e.key === 'cameraX' && e.newValue) {
+        setCameraX(parseInt(e.newValue));
+      }
+      if (e.key === 'cameraY' && e.newValue) {
+        setCameraY(parseInt(e.newValue));
       }
     };
 
@@ -219,7 +244,13 @@ export const OverlayView: React.FC = () => {
           position: 'relative'
         }}
       >
-        <ChefCharacter params={params} activeCreature={activeCreature} />
+        <ChefCharacter 
+          params={params} 
+          activeCreature={activeCreature} 
+          cameraZoom={cameraZoom}
+          cameraX={cameraX}
+          cameraY={cameraY}
+        />
 
         {/* Floating Thought Bubble (Sync Overlay) */}
         {latestThought && (

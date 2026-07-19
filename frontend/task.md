@@ -1,0 +1,48 @@
+# TODO Checklist
+
+- `[x]` Modify backend model instructions in `gemma_runner.py`
+- `[x]` Update backend stream parser in `gemma_runner.py` to parse `[rig: ...]` tags and exclude `text_delta`
+- `[x]` Update backend WebSocket message types and history management in `main.py`
+- `[x]` Refactor frontend `Dashboard.tsx` to remove TTS and Chat states/logic/forms
+- `[x]` Refactor `Dashboard.tsx` to update interaction handlers and the daydream loop to query model for movement
+- `[x]` Update OBS `OverlayView.tsx` storage listener for the new `rig` message type
+- `[x]` Adjust `index.css` side panel flex layout
+- `[x]` Update documentation in `soul.md`
+- `[x]` Build frontend to verify TypeScript compliance
+- `[x]` Verify system runs and operates successfully
+- `[x]` Copy `hiyori_free` model files to `frontend/public/hiyori`
+- `[x]` Download `live2dcubismcore.min.js` to `frontend/public`
+- `[x]` Reference Live2D and PixiJS scripts in `index.html`
+- `[x]` Refactor `ChefCharacter.tsx` to instantiate Pixi Application and bind parameters to Live2D model
+- `[x]` Switch to `cubism4.min.js` bundle to solve Cubism 2 runtime missing error
+- `[x]` Disable auto-updating of model timeline and execute manual updates in Pixi ticker to allow spring parameters to override the default idle loops
+- `[x]` Implement persistent startup model loading by reading HF token from `token.txt` or env, and executing `load_model_async` in FastAPI lifespan
+- `[x]` Save Hugging Face token in `backend/token.txt` when loaded via frontend to persist across reboots
+- `[x]` Redesign `AnimationHarness.ts` physics solver with ambient noise offsets (smooth Lissajous sways) separate from base target parameters
+- `[x]` Implement inverse center-of-gravity balancing to automatically roll the body in opposition to the head
+- `[x]` Expand GGUF system prompt parameter ranges to standard full ranges (`-1.0 to 1.0`) to utilize the Live2D model's complete range of movement
+- `[x]` Declare camera coordinates (zoom, X/Y pan) in React state inside `Dashboard.tsx` and pass them as props to `ChefCharacter.tsx`
+- `[x]` Store camera settings in `localStorage` to ensure they persist across page refreshes
+- `[x]` Add a new "Camera Coordinates & Zoom" range control section and a reset button in the dashboard settings drawer
+- `[x]` Apply camera offsets dynamically to the model in `ChefCharacter.tsx` without compounding scaling issues
+- `[x]` Remove the floating thought bubble overlay completely from the Live2D canvas
+- `[x]` Insert a glassmorphic Camera HUD D-Pad (Up, Left, Reset, Right, Down) and Zoom In/Out controls directly in the main layout overlaying the Live2D display
+- `[x]` Add support for direct **mouse dragging (Right-Click + Drag / Shift + Left-Click + Drag)** to pan the camera and **mouse scroll wheel** to zoom the character directly on the canvas container in `ChefCharacter.tsx`
+- `[x]` Implement a smooth **virtual camera operator (cinematic lerp)** inside the Pixi update ticker to smoothly slide the camera positions between movements and preset targets
+- `[x]` Add a floating **Camera Presets Toolbar** (Close Up, Medium, Full Body) at the top of the avatar viewport
+- `[x]` Add a clear on-screen instruction overlay tip telling users how to drag and zoom the camera directly
+- `[x]` Synchronize camera zoom and panning coordinates in real-time with the OBS Pop-out overlay (`OverlayView.tsx`) using `localStorage` storage events
+- `[x]` Copy `hiyori_pro` model files to `frontend/public/hiyori_pro` to solve the black-box rendering bug in the free model
+- `[x]` Switch `ChefCharacter.tsx` model loader path to load the new Hiyori Pro model
+- `[x]` Set `transparent: true` instead of `backgroundAlpha: 0` in PixiJS Application initialization options to fix PixiJS v5 compatibility and remove the black overlay canvas box
+- `[x]` Set up a `ConnectionManager` class in `backend/main.py` to store and broadcast events to all active websocket clients (Dashboard, OBS overlays)
+- `[x]` Implement `POST /speak` and `POST /speak_status` endpoints on the backend that accept speech events and broadcast them to all connected clients
+- `[x]` Implement a generic `POST /broadcast` endpoint to allow custom external triggers (emotions, rigging, actions) to be sent to the dashboard
+- `[x]` Add `speak` and `isSpeaking` event cases to the frontend WebSocket message handler in `Dashboard.tsx` to process external speech triggers and sync mouth lipsyncing
+- `[x]` Inject REST hooks into the Chrome Extension's content script `playLoop` inside `content.js` to dispatch current word boundary and speech status updates
+- `[x]` Route all REST hooks through the extension's background script `background.js` using `chrome.runtime.sendMessage` to bypass strict Content Security Policy (CSP) blocking on `chatgpt.com`
+- `[x]` Add `http://localhost:8000/*` to the extension's `manifest.json` host permissions to permit background fetch operations to the VTuber engine
+- `[x]` Implement real-time Web Audio API **Analyser lipsync volume monitoring** inside the extension `ApiTTSClient` that measures output amplitudes at 60 FPS and updates `ParamMouthOpenY` in real-time
+- `[x]` Add natural **secondary motion emphasis impulses (head nods and chest sways)** to the spring solver in `AnimationHarness.ts` when word events are triggered
+- `[x]` Add a glowing vertical **VU Meter overlay** to the character canvas container in `ChefCharacter.tsx` that bounces dynamically with the vocal amplitude during speech
+- `[x]` Build and verify compiler output

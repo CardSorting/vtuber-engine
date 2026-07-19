@@ -63,6 +63,77 @@ app.add_middleware(
 # Async lock to serialize GPU inference requests
 inference_lock = asyncio.Lock()
 
+# Connection manager to broadcast speech/animation events to multiple clients (Dashboard, OBS overlays, etc.)
+class ConnectionManager:
+    def __init__(self):
+        self.active_connections: list[WebSocket] = []
+
+    async def connect(self, websocket: WebSocket):
+        await websocket.accept()
+        self.active_connections.append(websocket)
+
+    def disconnect(self, websocket: WebSocket):
+        if websocket in self.active_connections:
+            self.active_connections.remove(websocket)
+
+    async def broadcast(self, message: dict):
+        for connection in self.active_connections:
+            try:
+                await connection.send_json(message)
+            except Exception:
+                pass
+
+manager = ConnectionManager()
+
+# Pydantic models for incoming POST payloads
+from pydantic import BaseModel
+from typing import Optional
+
+class SpeakRequest(BaseModel):
+    word: str
+    rate: Optional[float] = 1.0
+
+class SpeakStatusRequest(BaseModel):
+    isSpeaking: bool
+
+class BroadcastRequest(BaseModel):
+    type: str
+    parameter: Optional[str] = None
+    value: Optional[float] = None
+    emotion: Optional[str] = None
+    intensity: Optional[float] = None
+    action: Optional[str] = None
+    word: Optional[str] = None
+    rate: Optional[float] = None
+    value_bool: Optional[bool] = None
+
+@app.post("/speak")
+async def post_speak(req: SpeakRequest):
+    await manager.broadcast({
+        "type": "speak",
+        "word": req.word,
+        "rate": req.rate
+    })
+    return {"status": "ok"}
+
+@app.post("/speak_status")
+async def post_speak_status(req: SpeakStatusRequest):
+    await manager.broadcast({
+        "type": "isSpeaking",
+        "value": req.isSpeaking
+    })
+    return {"status": "ok"}
+
+@app.post("/broadcast")
+async def post_broadcast(req: BroadcastRequest):
+    # Convert payload to dict and exclude null values
+    payload = req.dict(exclude_none=True)
+    if "value_bool" in payload:
+        payload["value"] = payload.pop("value_bool")
+    await manager.broadcast(payload)
+    return {"status": "ok"}
+
+
 async def async_generator_wrapper(sync_generator, cancel_event):
     """Bridges a synchronous generator running on a background thread to the async event loop."""
     loop = asyncio.get_running_loop()
@@ -106,8 +177,8 @@ def get_status():
 
 @app.websocket("/ws")
 async def websocket_endpoint(websocket: WebSocket):
-    await websocket.accept()
-    print("WebSocket client connected.")
+    await manager.connect(websocket)
+    print(f"WebSocket client connected. Total clients: {len(manager.active_connections)}")
     
     # Store chat history for the session
     history = []
@@ -264,5 +335,7 @@ async def websocket_endpoint(websocket: WebSocket):
                     
     except WebSocketDisconnect:
         print("WebSocket client disconnected.")
+        manager.disconnect(websocket)
     except Exception as e:
         print(f"WebSocket error: {e}")
+        manager.disconnect(websocket)
