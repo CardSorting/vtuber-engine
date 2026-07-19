@@ -217,12 +217,8 @@ export const Dashboard: React.FC = () => {
   const [enableMicLipSync, setEnableMicLipSync] = useState(false);
 
   // Settings & Connection States
-  const [connectionMode, setConnectionMode] = useState<'live'>('live');
-
   const enableMicLipSyncRef = useRef(false);
-  const connectionModeRef = useRef<'live'>('live');
   useEffect(() => { enableMicLipSyncRef.current = enableMicLipSync; }, [enableMicLipSync]);
-  useEffect(() => { connectionModeRef.current = connectionMode; }, [connectionMode]);
   const [activeTheme, setActiveTheme] = useState<'pink-cyan' | 'hacker-green' | 'solar-amber' | 'ocean-blue'>('pink-cyan');
   const [backendStatus, setBackendStatus] = useState({
     connected: false,
@@ -634,8 +630,7 @@ export const Dashboard: React.FC = () => {
     if (socketRef.current && socketRef.current.readyState === WebSocket.OPEN) {
       socketRef.current.send(JSON.stringify({
         type: 'chat',
-        message: text,
-        mode: connectionModeRef.current
+        message: text
       }));
     } else {
       setChatLog(prev => [...prev, { sender: 'gemma', text: "[Offline] Could not connect to backend engine." }]);
@@ -647,8 +642,7 @@ export const Dashboard: React.FC = () => {
       addSysLog("[SYS] Autonomous daydream loop: prompting monologue...");
       socketRef.current.send(JSON.stringify({
         type: 'chat',
-        message: "Genera il prossimo monologo di Gemma. Parla del tuo mondo o di ricette magiche.",
-        mode: connectionModeRef.current
+        message: "Genera il prossimo monologo di Gemma. Parla del tuo mondo o di ricette magiche."
       }));
     } else {
       addSysLog("[SYS] Offline: simulating ambient daydream thought...");
@@ -744,9 +738,6 @@ export const Dashboard: React.FC = () => {
             device: msg.device,
             status: msg.loaded ? 'Model ready' : msg.loading ? 'Downloading...' : 'Model not loaded'
           }));
-          if (msg.loaded) {
-            setConnectionMode('live');
-          }
           break;
           
         case 'load_progress':
@@ -760,7 +751,6 @@ export const Dashboard: React.FC = () => {
           
         case 'load_success':
           addSysLog("[NEURAL] Gemma 4 model loaded successfully.");
-          setConnectionMode('live');
           break;
         case 'load_error':
           addSysLog(`[ERROR] HuggingFace loading failed: ${msg.message}`);
@@ -1308,8 +1298,7 @@ export const Dashboard: React.FC = () => {
     if (socketRef.current && socketRef.current.readyState === WebSocket.OPEN) {
       socketRef.current.send(JSON.stringify({
         type: 'chat',
-        message: chatInput,
-        mode: connectionModeRef.current
+        message: chatInput
       }));
     } else {
       setChatLog(prev => [...prev, { sender: 'gemma', text: "[Offline] Could not connect to backend engine." }]);
@@ -1577,44 +1566,42 @@ export const Dashboard: React.FC = () => {
             )}
           </div>
 
-          {connectionMode === 'live' && (
-            <div className="live-settings animation-fade">
-              <form onSubmit={handleLoadModel} className="token-form">
-                <label>Hugging Face API Token</label>
-                <div className="input-with-btn">
-                  <input
-                    type="password"
-                    placeholder="hf_..."
-                    value={hfToken}
-                    onChange={(e) => setHfToken(e.target.value)}
-                    className="glass-input"
-                  />
-                  <button type="submit" className="glass-btn btn-primary" disabled={backendStatus.loading}>
-                    {backendStatus.loading ? <RefreshCw className="spin" size={16} /> : 'Load Model'}
-                  </button>
-                </div>
-              </form>
+          <div className="live-settings animation-fade">
+            <form onSubmit={handleLoadModel} className="token-form">
+              <label>Hugging Face API Token</label>
+              <div className="input-with-btn">
+                <input
+                  type="password"
+                  placeholder="hf_..."
+                  value={hfToken}
+                  onChange={(e) => setHfToken(e.target.value)}
+                  className="glass-input"
+                />
+                <button type="submit" className="glass-btn btn-primary" disabled={backendStatus.loading}>
+                  {backendStatus.loading ? <RefreshCw className="spin" size={16} /> : 'Load Model'}
+                </button>
+              </div>
+            </form>
 
-              {backendStatus.loading && (
-                <div className="progress-container">
-                  <div className="progress-text">
-                    <span>{backendStatus.status}</span>
-                    <span>{backendStatus.progress}%</span>
-                  </div>
-                  <div className="progress-bar-bg">
-                    <div className="progress-bar-fill" style={{ width: `${backendStatus.progress}%` }} />
-                  </div>
+            {backendStatus.loading && (
+              <div className="progress-container">
+                <div className="progress-text">
+                  <span>{backendStatus.status}</span>
+                  <span>{backendStatus.progress}%</span>
                 </div>
-              )}
+                <div className="progress-bar-bg">
+                  <div className="progress-bar-fill" style={{ width: `${backendStatus.progress}%` }} />
+                </div>
+              </div>
+            )}
 
-              {backendStatus.loaded && (
-                <div className="alert-box success">
-                  <Cpu size={16} />
-                  <span>Model cached and running!</span>
-                </div>
-              )}
-            </div>
-          )}
+            {backendStatus.loaded && (
+              <div className="alert-box success">
+                <Cpu size={16} />
+                <span>Model cached and running!</span>
+              </div>
+            )}
+          </div>
 
           <div className="setting-group">
             <label>Render Options</label>
