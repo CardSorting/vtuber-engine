@@ -217,10 +217,10 @@ export const Dashboard: React.FC = () => {
   const [enableMicLipSync, setEnableMicLipSync] = useState(false);
 
   // Settings & Connection States
-  const [connectionMode, setConnectionMode] = useState<'mock' | 'live'>('mock');
+  const [connectionMode, setConnectionMode] = useState<'live'>('live');
 
   const enableMicLipSyncRef = useRef(false);
-  const connectionModeRef = useRef<'mock' | 'live'>('mock');
+  const connectionModeRef = useRef<'live'>('live');
   useEffect(() => { enableMicLipSyncRef.current = enableMicLipSync; }, [enableMicLipSync]);
   useEffect(() => { connectionModeRef.current = connectionMode; }, [connectionMode]);
   const [activeTheme, setActiveTheme] = useState<'pink-cyan' | 'hacker-green' | 'solar-amber' | 'ocean-blue'>('pink-cyan');
@@ -1366,7 +1366,6 @@ export const Dashboard: React.FC = () => {
 
   const getStatusColor = () => {
     if (!backendStatus.connected) return 'status-red';
-    if (connectionMode === 'mock') return 'status-green';
     if (backendStatus.loaded) return 'status-green';
     if (backendStatus.loading) return 'status-orange';
     return 'status-blue';
@@ -1391,7 +1390,7 @@ export const Dashboard: React.FC = () => {
 
           <div className={`status-badge glass-panel ${getStatusColor()}`}>
             <span className="dot" />
-            <span>Mode: <strong>{connectionMode === 'mock' ? 'MOCK' : 'LIVE'}</strong></span>
+            <span>Status: <strong>{backendStatus.loaded ? 'LIVE' : 'OFFLINE'}</strong></span>
           </div>
 
           <button 
@@ -1425,23 +1424,7 @@ export const Dashboard: React.FC = () => {
           <h2>Engine Configuration</h2>
           <div className="divider" />
           
-          <div className="setting-group">
-            <label>Connection Engine</label>
-            <div className="toggle-container">
-              <button 
-                className={`toggle-btn ${connectionMode === 'mock' ? 'selected' : ''}`}
-                onClick={() => setConnectionMode('mock')}
-              >
-                Mock Simulator
-              </button>
-              <button 
-                className={`toggle-btn ${connectionMode === 'live' ? 'selected' : ''}`}
-                onClick={() => setConnectionMode('live')}
-              >
-                Local Gemma 4
-              </button>
-            </div>
-          </div>
+
 
           {/* Theme Selector */}
           <div className="setting-group">

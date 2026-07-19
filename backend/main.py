@@ -104,24 +104,22 @@ async def websocket_endpoint(websocket: WebSocket):
             
             if msg_type == "chat":
                 prompt = message.get("message", "")
-                mode = message.get("mode", "mock") # "mock" or "live"
                 
-                print(f"Received prompt (mode={mode}): {prompt}")
+                print(f"Received prompt: {prompt}")
                 
                 cancel_event = threading.Event()
                 
                 async def run_generation():
+                    if not runner.loaded or runner.model is None:
+                        await websocket.send_json({
+                            "type": "error",
+                            "message": "Gemma 4 model is not loaded in backend memory."
+                        })
+                        return
+
                     full_response_text = ""
-                    
-                    if mode == "live" and runner.loaded:
-                        async with inference_lock:
-                            generator = runner.generate_stream(prompt, history, cancel_event)
-                            async for chunk in async_generator_wrapper(generator, cancel_event):
-                                await websocket.send_json(chunk)
-                                if chunk["type"] == "text_delta":
-                                    full_response_text += chunk["content"]
-                    else:
-                        generator = runner.generate_mock_stream(prompt, cancel_event)
+                    async with inference_lock:
+                        generator = runner.generate_stream(prompt, history, cancel_event)
                         async for chunk in async_generator_wrapper(generator, cancel_event):
                             await websocket.send_json(chunk)
                             if chunk["type"] == "text_delta":
