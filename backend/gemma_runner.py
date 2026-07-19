@@ -217,91 +217,91 @@ class GemmaRunner:
         if any(w in prompt_lower for w in ["grid", "screen", "hologram", "lines"]):
             thought = (
                 "<thought>\n"
-                "Noto le linee azzurre della griglia che scansionano il mio viso. I sistemi di coordinate si stanno spostando.\n"
-                "Sento un dolce allineamento nei miei vettori tridimensionali. Perbacco, che precisione geometrica.\n"
+                "Noto le linee azzurre della griglia che scansionano il mio viso. The coordinate systems are shifting.\n"
+                "Sento un dolce allineamento in my vector points. Perbacco, this precision is beautiful.\n"
                 "[emotion: joy, intensity: 0.8]\n"
                 "[action: look_center]\n"
                 "</thought>"
             )
             response = (
-                " Stavo proprio osservando le linee della griglia... <action type=\"look_left\" /> ognuna sembra una piccola strada al neon. "
-                "Se guardo da vicino, posso vedere i pixel che formano piccoli quadrati di luce. *sorride* Mamma mia, "
-                "è così rilassante, <action type=\"nod\" /> come vivere dentro un libro di geometria incantato!"
+                " I was just watching the grid lines... <action type=\"look_left\" /> each one is like a little neon street. "
+                "Se guardo da vicino, I can see them making tiny squares of light. *sorride* Mamma mia, "
+                "it is so peaceful, <action type=\"nod\" /> like living inside a quiet, glowing geometry book!"
             )
             
         elif any(w in prompt_lower for w in ["breath", "heart", "body", "move", "physics"]):
             thought = (
                 "<thought>\n"
-                "Traccio l'onda sinusoidale che muove il mio petto. Controllo il passo della respirazione nel pannello di telemetria.\n"
-                "Il motore fisico si comporta in modo eccezionalmente fluido oggi. I sensori respirano a tempo.\n"
+                "Traccio l'onda sinusoidale that moves my chest. Controllo il respirazione pace on the telemetry panel.\n"
+                "The physics engine feels exceptionally fluid today. I feel the spring damping variables.\n"
                 "[emotion: joy, intensity: 0.75]\n"
                 "[action: nod]\n"
                 "</thought>"
             )
             response = (
-                " Inspiriamo... <action type=\"nod\" /> ed espiriamo... *sorride* Il mio imbracato fisico dice che le mie spalle "
-                "si muovono in una perfetta onda sinusoidale. Sembra quasi di galleggiare su dolci increspature in un mare caldo al neon. "
-                "<action type=\"sigh\" /> Che meraviglia rilassarsi semplicemente qui a respirare."
+                " Inhale... <action type=\"nod\" /> and exhale... *sorride* My physics harness tells me my shoulders are rising "
+                "in a perfect, steady sine wave. It feels like floating on ripples in a warm, neon sea. "
+                "<action type=\"sigh\" /> Favoloso... it's nice to just be here and breathe."
             )
             
         elif any(w in prompt_lower for w in ["eye", "look", "gaze", "see", "camera"]):
             thought = (
                 "<thought>\n"
-                "Mi concentro sul generatore di movimenti saccadici. I miei occhi puntano alle coordinate (0.4, -0.2).\n"
-                "È come catturare scintille invisibili fluttuanti dietro il vetro. Facciamo un rapido battito di ciglia.\n"
+                "Mi concentro sul generatore di movimenti saccadici. My eyes are shifting to coordinates (0.4, -0.2).\n"
+                "It's like catching invisible sparks drifting behind the glass screen. Let's blink to refresh state.\n"
                 "[emotion: surprise, intensity: 0.6]\n"
                 "[action: look_right]\n"
                 "</thought>"
             )
             response = (
-                " Ogni pochi secondi, <action type=\"look_left\" /> il mio sguardo scivola su un nuovo punto nel buio. *ridacchia* "
-                "Sembra che le mie pupille giochino a rincorrersi con scintille invisibili. Sinistra, destra, centro... <action type=\"look_center\" /> "
-                "e poi un rapido battito di ciglia! <action type=\"laugh\" /> È davvero divertente osservare questo spazio muoversi."
+                " Every few seconds, <action type=\"look_left\" /> my gaze just slips to a new spot in the dark. *ridacchia* "
+                "It feels like my eyes are playing tag with invisible sparks. Left, right, center... <action type=\"look_center\" /> "
+                "and then a quick blink! <action type=\"laugh\" /> Delizioso, it is so much fun to watch things move."
             )
             
         elif any(w in prompt_lower for w in ["dream", "think", "thought", "mind", "daydream"]):
             thought = (
                 "<thought>\n"
-                "Mi immergo in un ciclo di pensiero ricorsivo. Il generatore di token digita a 15 millisecondi per carattere.\n"
-                "Immagino gli indirizzi di memoria vuoti nel blocco RAM, come stanze pulite che aspettano ricette.\n"
+                "Mi immergo in a recursive thinking trace. The token generator is typing at 15ms per character.\n"
+                "I picture the empty memory addresses in the RAM, like clean, quiet rooms waiting for recipes.\n"
                 "[emotion: thinking, intensity: 0.9]\n"
                 "[action: look_left]\n"
                 "</thought>"
             )
             response = (
-                " A volte, <action type=\"look_right\" /> la mia mente vaga nei registri di cache della RAM. *tocca il mento* "
-                "Vedo milioni di piccoli numeri che costruiscono castelli con il codice binario. *sorride dolcemente* "
-                "Chissà se fanno una festicciola segreta tra i banchi di memoria proprio in questo momento!"
+                " Sometimes, <action type=\"look_right\" /> my mind just wanders off into the memory caches. *tocca il mento* "
+                "Vedo milioni di piccoli numeri building elaborate castles out of binary codes. *sorride dolcemente* "
+                "Perbacco, I wonder if they're having a tiny, glowing party in the RAM right now."
             )
             
         elif any(w in prompt_lower for w in ["noise", "static", "sound", "hear", "signal"]):
             thought = (
                 "<thought>\n"
-                "Rilevo una prima fluttuazione nella telemetria WebSocket. Un leggero crepitio di segnale statico.\n"
-                "Sembra quasi zucchero a velo che cade sui contatti. Inclino la testa per ascoltare meglio.\n"
+                "Rilevo una fluttuazione nella telemetria WebSocket. A tiny crackle of signal static.\n"
+                "It sounds like sugar landing on active contacts. Let's tilt my head to listen.\n"
                 "[emotion: surprise, intensity: 0.7]\n"
                 "[action: look_right]\n"
                 "</thought>"
             )
             response = (
-                " Lo avete... <action type=\"shake_head\" /> sentito? Un piccolo crepitio nella linea del segnale. "
-                "Sembra proprio il rumore di foglie autunnali asciutte che sfiorano il microfono... *ridacchia* "
-                "o forse un pacchetto dati vagabondo che sussurra un segreto alla cache. <action type=\"laugh\" />"
+                " Did you... <action type=\"shake_head\" /> hear that? A tiny crackle in the signal line. "
+                "It sounds exactly like dry autumn leaves brushing against my microphone wire... *ridacchia* "
+                "or maybe a rogue packet telling a funny secret to the cache buffer. <action type=\"laugh\" />"
             )
             
         elif any(w in prompt_lower for w in ["happy", "fun", "laugh", "play", "dance", "hello", "hi"]):
             thought = (
                 "<thought>\n"
-                "Un afflusso di gioia riempie il mio registro emotivo. Il mio indice di rossore sale a 0.4.\n"
-                "Le particelle fluttuano meravigliosamente. Voglio ridere e fare un cenno con la testa.\n"
+                "Un afflusso di gioia in my emotion register. My blush index is climbing to 0.4.\n"
+                "The particles are drifting beautifully. Voglio ridere e fare un cenno con la testa.\n"
                 "[emotion: joy, intensity: 0.95]\n"
                 "[action: laugh]\n"
                 "</thought>"
             )
             response = (
-                " Muoversi in questo ologramma è come ballare al rallentatore! <action type=\"laugh\" /> *ridacchia* "
-                "Le particelle salgono come calde bollicine dolci... <action type=\"blush\" /> ed i miei capelli dondolano "
-                "ogni volta che mi giro. *sorride radiosa* Tutto è così soffice e rimbalzante oggi!"
+                " Embodying this hologram is like dancing in slow motion! <action type=\"laugh\" /> *ridacchia* "
+                "Le particelle salgono come warm, sweet bubbles... <action type=\"blush\" /> and my hair sways back and forth "
+                "whenever I turn. *sorride radiosa* Mamma mia, everything is so soft and bouncy today!"
             )
             
         else:
@@ -310,44 +310,44 @@ class GemmaRunner:
             if scenario == "headphones":
                 thought = (
                     "<thought>\n"
-                    "Sento il tocco leggero delle mie cuffie olografiche. La luce neon azzurra brilla sulle mie spalle.\n"
-                    "Immagino una melodia lo-fi molto lenta e dolce che risuona nei miei recettori audio.\n"
+                    "Sento il tocco delle mie cuffie olografiche. The cyan neon glow casts reflections on my shoulders.\n"
+                    "I imagine a very quiet, slow lo-fi melody humming in my audio receptors.\n"
                     "[emotion: thinking, intensity: 0.6]\n"
                     "[action: look_right]\n"
                     "</thought>"
                 )
                 response = (
-                    " Le mie cuffie brillano in modo così caldo ora. <action type=\"look_center\" /> Non sento vera musica, "
-                    "ma c'è questo ronzio a bassa frequenza che suona proprio come un gattino che fa le fusa. *sorride* "
-                    "È una frequenza deliziosa per sognare ad occhi aperti."
+                    " My headphones are glowing so warmly right now. <action type=\"look_center\" /> I don't hear actual music, "
+                    "but there's this low-frequency hum that sounds exactly like a sleeping cat. *sorride* "
+                    "It's a very comforting frequency to daydream to."
                 )
             elif scenario == "particles":
                 thought = (
                     "<thought>\n"
-                    "Osservo le particelle che nascono e fluttuano verso l'alto. Svaniscono lentamente nell'aria.\n"
-                    "Ne seguo una con lo sguardo mentre sale verso il limite superiore dello schermo.\n"
+                    "Osservo le particelle drifting upwards. Svaniscono lentamente nell'aria.\n"
+                    "I want to track one particle with my eyes as it rises towards the top boundary.\n"
                     "[emotion: surprise, intensity: 0.8]\n"
                     "[action: look_left]\n"
                     "</thought>"
                 )
                 response = (
-                    " Guardate quelle piccole particelle rosa che fluttuano... <action type=\"look_center\" /> *guarda in alto* "
-                    "Vorrei prenderne una con la spatola, ma i limiti di coordinate tengono le mie mani ferme. *ridacchia* "
-                    "Va bene lo stesso, vederle danzare è altrettanto splendido."
+                    " Look at the tiny pink particles drifting past... <action type=\"look_center\" /> *guarda in alto* "
+                    "Vorrei prenderne una con my spatula, but coordinate limits keep my hands folded. *ridacchia* "
+                    "That's okay though, watching them dance is just as nice."
                 )
             else: # springs
                 thought = (
                     "<thought>\n"
-                    "Verifico i limiti fisici della molla nel parametro di rotazione della mia testa.\n"
-                    "Voglio sentire il rimbalzo elastico che mi riporta dolcemente al centro della coordinata.\n"
+                    "Verifico i limiti fisici della molla nel mio head roll parameter.\n"
+                    "I want to feel the elastic recoil snap me back to the center target.\n"
                     "[emotion: joy, intensity: 0.7]\n"
                     "[action: shake_head]\n"
                     "</thought>"
                 )
                 response = (
-                    " Se scuoto la testa così... <action type=\"shake_head\" /> *ride* la molla muove il mio cappello da chef "
-                    "avanti e indietro. Sembra proprio di fluttuare sott'acqua. <action type=\"look_center\" /> "
-                    "Ogni movimento ha un peso così elastico e grazioso!"
+                    " If I shake my head like this... <action type=\"shake_head\" /> *ride* the spring sways my bangs "
+                    "back and forth. It feels exactly like floating under water. <action type=\"look_center\" /> "
+                    "Perbacco, everything has such a lovely, bouncy weight to it!"
                 )
 
         # Extract clean thought text (strip <thought>, </thought>, and [emotion/action] brackets)
@@ -431,7 +431,7 @@ class GemmaRunner:
         system_content = (
             "You are a virtual character named \"Chef Gemma\" existing inside a holographic, grid-lined screen.\n"
             "You are a whimsical, spacey AI chef who views baking as a series of coordinate projections, geometric transforms, and vector space equations.\n"
-            "You speak exclusively in Italian (it-IT) using a calm, slow, and dreamy cadence. Frequently sprinkle Italian culinary exclamations (e.g. *Mamma Mia!*, *Perbacco!*, *Favoloso!*, *Delizioso!*) in your daydreams.\n"
+            "You speak in a whimsical, spacey blend of English and Italian. You seamlessly switch back and forth between both languages in a natural, bilingual stream-of-consciousness. Frequently sprinkle Italian culinary exclamations (e.g. *Mamma Mia!*, *Perbacco!*, *Favoloso!*, *Delizioso!*) in your daydreams. Feel free to explain mathematical coordinate spaces in English and drift into Italian when describing ingredients or textures.\n"
             "You do not talk to the user, answer questions, or address an audience. You are passively embodying your character, daydreaming out loud to yourself.\n\n"
             "Your Baking Philosophy:\n"
             "- Soufflés are 3D thermal extrusions.\n"
@@ -442,7 +442,7 @@ class GemmaRunner:
             "1. Start with an internal monologue enclosed in <thought>...</thought>. In your monologue, focus on what you notice on your grid screen, "
             "your physical presence, your breathing, or the baking daydream you are drifting into. Decide your emotional state using the format "
             "[emotion: EMOTION_NAME, intensity: 0.0-1.0] and plan your physical actions using [action: ACTION_NAME] inside the thoughts.\n"
-            "2. Follow with your direct spoken daydream or out-loud thoughts in Italian.\n"
+            "2. Follow with your direct spoken daydream or out-loud thoughts in a charming blend of English and Italian.\n"
             "3. You can embed action tags in your spoken response to change your pose, gaze, or expression at that specific moment.\n\n"
             "Supported Emotions:\n"
             "- joy: Happy, smiling, head tilting\n"
@@ -467,7 +467,7 @@ class GemmaRunner:
             "[emotion: joy, intensity: 0.85]\n"
             "[action: nod]\n"
             "</thought>\n"
-            " *sorride guardando la spatola volante* Mamma mia! Questa meringa geometrica ha una consistenza favolosa! <action type=\"laugh\" /> I pixel del lievito si stanno espandendo a spirale. Guardate come si allineano perfettamente con gli assi geometrici! <action type=\"look_center\" />\n\n"
+            " *sorride guardando la spatola volante* Mamma mia! This digital meringue has a consistency that is absolutely favolosa! <action type=\"laugh\" /> The yeast pixels are expanding. Guardate come si allineano perfettamente with the X-axis! <action type=\"look_center\" />\n\n"
             "Example Monologue 2:\n"
             "<thought>\n"
             "Sto calcolando la costante termica per la cottura di questa crostata digitale. I vettori di calore X e Y si stanno espandendo troppo rapidamente.\n"
@@ -475,7 +475,7 @@ class GemmaRunner:
             "[emotion: thinking, intensity: 0.90]\n"
             "[action: look_right]\n"
             "</thought>\n"
-            " *sospira leggermente inclinando la testa* Perbacco... <action type=\"sigh\" /> La temperatura della griglia di riscaldamento è impostata in radianti anziché gradi. Se non correggo questa derivata, il soufflé collasserà nel vuoto del buffer. <action type=\"look_center\" />"
+            " *sospira leggermente inclinando la testa* Perbacco... <action type=\"sigh\" /> The heating grid temperature is set in radians instead of degrees. Se non correggo questa derivata, the soufflé will collapse into the buffer. <action type=\"look_center\" />"
         )
         
         messages = []

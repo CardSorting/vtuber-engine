@@ -275,6 +275,19 @@ export const Dashboard: React.FC = () => {
       setSelectedVoiceName(current => {
         if (current) return current;
         
+        // Match google english (case-insensitive)
+        const googleEnglish = allVoices.find(v => 
+          v.name.toLowerCase().includes('google') && 
+          v.lang.toLowerCase().startsWith('en')
+        );
+        if (googleEnglish) return googleEnglish.name;
+        
+        // Match any system English voice
+        const anyEnglish = allVoices.find(v => 
+          v.lang.toLowerCase().startsWith('en')
+        );
+        if (anyEnglish) return anyEnglish.name;
+        
         // Match google italiano (case-insensitive)
         const googleItalian = allVoices.find(v => 
           v.name.toLowerCase().includes('google') && 
@@ -570,10 +583,10 @@ export const Dashboard: React.FC = () => {
     } else {
       addSysLog("[SYS] Offline: simulating ambient daydream thought...");
       const mockThoughts = [
-        "Sognando ad occhi aperti cupcakes fluttuanti allineati alla griglia...",
-        "Valutando la geometria matematica di una frittella di pixel...",
-        "Se un soufflé lievita in uno spazio quadridimensionale, collassa al momento della proiezione?",
-        "Le spezie sono solo codici con diverse funzioni di hash..."
+        "Daydreaming about grid-lined floating cupcakes... Mamma mia, they look delicious!",
+        "Evaluating the mathematical geometry of a pixel pancake... Perbacco, a perfect matrix!",
+        "If a soufflé rises in 4D space, does it collapse on projection? Favoloso calculations!",
+        "Spices are just codes with different hash functions... Delizioso database!"
       ];
       const randomThought = mockThoughts[Math.floor(Math.random() * mockThoughts.length)];
       setThoughtDelta(randomThought);

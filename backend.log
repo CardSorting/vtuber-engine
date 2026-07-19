@@ -528,3 +528,34 @@ WebSocket client disconnected.
 INFO:     127.0.0.1:58965 - "GET /status HTTP/1.1" 200 OK
 INFO:     127.0.0.1:58967 - "WebSocket /ws" [accepted]
 INFO:     connection open
+INFO:     127.0.0.1:58984 - "WebSocket /ws" [accepted]
+INFO:     connection open
+WARNING:  StatReload detected changes in 'backend/gemma_runner.py'. Reloading...
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [87838]
+INFO:     Started server process [88019]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+WARNING:  StatReload detected changes in 'backend/gemma_runner.py'. Reloading...
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [88019]
+INFO:     Started server process [88036]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     127.0.0.1:59034 - "WebSocket /ws" [accepted]
+INFO:     connection open
+/opt/homebrew/lib/python3.11/site-packages/huggingface_hub/utils/_validators.py:205: UserWarning: The `local_dir_use_symlinks` argument is deprecated and ignored in `hf_hub_download`. Downloading to a local directory does not use symlinks anymore.
+  warnings.warn(
+llama_kv_cache_iswa: using full-size SWA cache (ref: https://github.com/ggml-org/llama.cpp/pull/13194#issuecomment-2868343055)
+llama_kv_cache: the V embeddings have different sizes across layers and FA is not enabled - padding V cache to 512
+llama_kv_cache: the V embeddings have different sizes across layers and FA is not enabled - padding V cache to 512
+WebSocket client connected.
+Triggering model load...
+WebSocket client disconnected.
+INFO:     127.0.0.1:59037 - "GET /status HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59039 - "WebSocket /ws" [accepted]
+INFO:     connection open
