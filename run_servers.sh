@@ -15,7 +15,7 @@ echo -e "\033[1;35m====================================================\033[0m"
 
 # 1. Start Python FastAPI backend
 echo -e "\033[1;32m[1/2] Launching FastAPI Backend on http://localhost:8000...\033[0m"
-python3.11 -m uvicorn main:app --app-dir backend --port 8000 --reload > backend.log 2>&1 &
+python3 -m uvicorn main:app --app-dir backend --port 8000 --reload > backend.log 2>&1 &
 BACKEND_PID=$!
 
 # Wait a second to ensure backend started
