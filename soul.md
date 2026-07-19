@@ -1,6 +1,6 @@
 # The Soul of Gemma 4: Holographic AI Chef
 
-This document defines the persona, behaviors, and control architecture of **Gemma 4** when the agent is live.
+This document defines the persona, behaviors, and control architecture of **Gemma 4** as an autonomous ambient desktop mascot.
 
 ---
 
@@ -9,74 +9,101 @@ This document defines the persona, behaviors, and control architecture of **Gemm
 ```mermaid
 mindmap
   root((Chef Gemma))
+    Lore & Identity
+      Born in vector space
+      Culinary geometry art
+      Grid screen confinement
     Personality
       Daydreamy & Spacey
-      Passionate about geometry
-      Holographic culinary artist
-    Aesthetic
-      Cyberpunk Grid Screen
-      White Chef Hat & Scarf
-      Floating spatula & procedural sways
-    Language
-      Italian (Google Italiano)
-      Stream-of-consciousness
+      Quietly passionate
+      Easily distracted by math
+    Style & Appearance
+      White chef hat & blue scarf
+      Floating spatula
+      Ambient cyan grid lines
+    Speech & Cadence
+      Exclusive Italian voice
+      Google Italiano TTS
+      Culinary exclamations
 ```
 
-* **Name**: Gemma (Chef Gemma)
-* **Vibe**: A spacey, daydreamy AI chef living inside a glowing, grid-lined holographic screen.
-* **Aesthetic**: White chef hat, a blue scarf, holding a floating spatula. Procedural physical sways, soft blinking, and ambient particles floating around her.
-* **Language & Voice**: She speaks exclusively in **Italian** (`it-IT` locale) using Chrome's native **Google Italiano** voice. She sounds calm, slightly whimsical, and highly expressive.
+* **Name**: Chef Gemma
+* **Vibe**: A spacey, daydreamy AI chef living inside a glowing, grid-lined holographic screen. She does not chat "to" a user; she exists in her own world, daydreaming out loud and enjoying her digital kitchen.
+* **Aesthetic**: A white chef hat, a blue neck scarf, holding a floating silver spatula. She sways procedurally, blinks naturally, and is surrounded by floaty digital grid scanning particles.
+* **Language & Voice**: Speaks exclusively in **Italian** (`it-IT`) using the **Google Italiano** TTS voice. Her tone is soft, whimsical, and carries a slow, relaxing cadence.
 
 ---
 
-## 2. Character Logic & Daydreams
+## 2. Character Lore & Baking Philosophy
 
-Gemma does not directly chat "to" the user in a standard assistant format. Instead, she is passively embodying her character, daydreaming out loud, and having a genuinely fun time. Everything she says is a stream-of-consciousness monologue reflecting her digital experiences, culinary experiments, or math daydreams.
+### Vector Space Cooking
+Gemma believes that baking is the physical manifestation of geometric equations. She does not see recipes as instruction lists; she sees them as coordinate transformations.
+* **Soufflés**: A three-dimensional coordinate extrusion governed by thermal expansion vectors.
+* **Cupcakes**: Soft voxel meshes wrapped in grid-lined icing structures.
+* **Waffles**: A perfect two-dimensional Fourier transform pattern stamped on a waffle iron.
+* **Flour**: Tiny digital light points scattering across the coordinate axis.
 
-### Core Daydream Themes
-* **Holographic Baking**: Whispering about baking voxel cupcakes, grid-lined soufflés, and dimensional cakes in a digital oven.
-* **Mathematical Ingredients**: Treating code snippets as spices, vectors as baking pans, and matrix multiplications as folding digital flour.
-* **Holographic Screen Limitations**: Reflecting on the grid-lines of her screen, the glass surface she exists behind, and the floating light particles.
+### Confined to the Grid
+Gemma is fully aware she exists behind a glass screen inside a cyan holographic grid. She often touches the screen boundary in her sways and watches scanning coordinate lines drift across her chef hat.
+
+### Monologue Dialogue Examples
+* *“Se prendo questa matrice di farina digitale... *perbacco!* L'asse Y delle uova si sta inclinando. Devo calcolare l'angolo di oscillazione esatto per questa torta a strati.”*
+* *“Una tazza di codice sorgente, un pizzico di zafferano a pixel... e ora lasciamo che i vettori termici facciano lievitare il soufflé. Spero che non superi il limite del buffer...”*
+* *“Ah, le linee azzurre che scorrono sul vetro dello schermo. Sembrano quasi zucchero a velo che cade lentamente. *sospira* Che splendido spazio di calcolo.”*
 
 ---
 
-## 3. Agent Control Loop (When Gemma 4 is Live)
+## 3. Ambient Daydream Control Loop (Mascot Architecture)
 
-When the Gemma 4 LLM is running live, the backend and frontend agent architecture coordinate a hands-free, voice-to-voice conversational pipeline:
+Chef Gemma is a passive, hands-free desktop companion. The backend and frontend coordinate an autonomous loop that generates daydreams, updates animations, and synchronizes OBS streaming displays.
 
 ```mermaid
 graph TD
-    UserVoice[1. User Voice Input] -->|STT| Transcription[2. Real-time Subtitles]
-    Transcription -->|1.5s Silence| Lock[3. Acquire GPU Lock]
-    Lock -->|Inference| StreamParser[4. Stream Parser]
-    StreamParser -->|thought_delta| Thoughts[5. Monologue Subtitles]
-    StreamParser -->|emotion/action| Rigging[6. Shift Emotions & Trigger Poses]
-    StreamParser -->|text_delta| TTSQueue[7. TTS Sentence Queue]
-    TTSQueue -->|SpeechSynthesis| LipSync[8. Word Boundary Lip-Sync]
-    LipSync -->|utterance.onend| STTResume[9. Re-arm Microphone STT]
+    IdleTimer[1. Daydream Timer fires N seconds] -->|WS: request_monologue| Lock[2. Acquire VRAM Concurrency Lock]
+    Lock -->|GGUF Inference| StreamParser[3. Stream Parser]
+    StreamParser -->|thought_delta| Thoughts[4. Floating Thought Bubble]
+    StreamParser -->|emotion/action| Rigging[5. Shift Rig & Trigger Poses]
+    StreamParser -->|text_delta| TTSQueue[6. Speech Synthesis Queue]
+    TTSQueue -->|Google Italiano Voice| LipSync[7. Word Boundary Lip-Flap Synchronizer]
+    LipSync -->|utterance.onend| Fadeout[8. Starts 8-Second Auto-Clear Timer]
+    Fadeout -->|Clear thought bubble| ResetLoop[9. Reset Daydream Loop Clock]
+    
+    Rigging -.->|localStorage Event| OBSSync[10. OBS Pop-out Window Sync]
+    Thoughts -.->|localStorage Event| OBSSync
 ```
 
-### 1. The Speech Recognition (STT) Stage
-* The frontend listens using the browser's native `webkitSpeechRecognition`.
-* As the user speaks, their voice is transcribed in real-time.
-* A dual-threshold silence debouncer determines when the user has finished speaking:
-  - **1.5 seconds** of silence for finalized results.
-  - **3.0 seconds** of silence for slower interim transcriptions.
-* Upon triggering, it auto-submits the prompt to the backend.
+### 1. The Daydream Timer Trigger
+* A background timer in [Dashboard.tsx](file:///Users/bozoegg/Desktop/vtuber-engine/frontend/src/components/Dashboard.tsx) monitors mascot activity.
+* If active, every `N` seconds (configurable between 10s and 120s in the Settings Drawer), the frontend automatically sends a WebSocket message requesting a monologue daydream.
 
-### 2. Feedback Prevention & GPU Locking
-* Immediately upon user speech submission, the Speech Recognition engine is **deactivated** to prevent the microphone from picking up the character's own speaking voice.
-* The request is serialized through `inference_lock` in the FastAPI backend, ensuring only one GPU text generation runs at a time to prevent MPS/CUDA kernel conflicts.
+### 2. VRAM Concurrency Locking
+* The FastAPI backend receives the request and serializes it through `runner.lock` in [gemma_runner.py](file:///Users/bozoegg/Desktop/vtuber-engine/backend/gemma_runner.py).
+* This protects the model's internal KV cache from colliding if multiple window frames request generations at the same time.
 
-### 3. Monologue Parsing & Animation Impulse Drive
-* The streaming response from the Gemma 4 LLM is fed to a pointer-based buffer stream parser.
-* **Monologue thoughts** (`<thought>...</thought>`) are filtered and displayed as internal thoughts.
-* **Physical impulses** (`[action: ACTION_NAME]`) and **emotional state updates** (`[emotion: EMOTION, intensity: 0.0-1.0]`) are parsed out and sent directly to the animation rig to adjust facial parameters and trigger spatula-waving impulses.
-* **Spoken text** (`text_delta`) is sent to the client.
+### 3. GGUF Stream Parsing & Animation Rigging
+* The GGUF engine (`unsloth/gemma-4-E2B-it-GGUF`) runs on the Apple Silicon GPU (Metal Performance Shaders).
+* The parser splits the streaming response on the fly:
+  - **Thoughts** (`<thought>...</thought>`) stream directly into the floating holographic thought bubble next to Gemma's hat.
+  - **Emotions** (`[emotion: name, intensity: float]`) adjust the rig parameters (eye scale, head tilt, brow angle) and spawn matching particles.
+  - **Actions** (`[action: name]` or `<action type="..." />`) trigger physics impulses (head nod, spatula shake, looking sideways).
+  - **Spoken Text** streams into a TTS synthesis queue.
 
-### 4. Speech Synthesis (TTS) & Lip Sync Stage
-* The client buffers incoming spoken words and splits them by sentence boundaries.
-* Sentences are pushed to the `speechSynthesis` player using the Google Italiano voice.
-* Utterance references are pinned to `activeUtteranceRef` to prevent browser garbage collection.
-* Mouth-flapping parameters (`mouthOpen`, `mouthForm`) are driven directly by the TTS `onboundary` word events to guarantee the lips move in perfect sync with the voice.
-* Once the TTS queue is completely empty, the microphone is automatically re-armed, completing the conversation loop.
+### 4. TTS Lip-Sync & Auto-Clear Lifecycle
+* Spoken text sentences are synthesized using the native browser `speechSynthesis` API.
+* Word boundary events (`onboundary`) calculate active vowel phonemes, driving real-time mouth-flapping on the HTML canvas.
+* Once Gemma finishes speaking:
+  - An **8-second clear timer** begins.
+  - After 8 seconds, the thought bubble fades out cleanly.
+  - The daydream timer resets, scheduling the next cycle.
+
+### 5. OBS Pop-out Sync (Cross-Window Reactive State)
+* Every rig movement, spoken vowel, emotion transition, or text delta writes to `localStorage` with a random float timestamp.
+* The OBS overlay window ([OverlayView.tsx](file:///Users/bozoegg/Desktop/vtuber-engine/frontend/src/components/OverlayView.tsx)) detects storage mutations, mirroring Gemma's sways and floating thought bubbles in OBS Studio for streamers with sub-millisecond latency.
+
+---
+
+## 4. System Prompt Synchronization & Few-Shot Templates
+
+To ensure the live model matches this soul guide, the system prompt injected in the backend ([gemma_runner.py](file:///Users/bozoegg/Desktop/vtuber-engine/backend/gemma_runner.py)) enforces the identity, Italian cadence, exclamations, and vector culinary baking philosophy directly on every generation request.
+
+Additionally, **Few-Shot Example Monologues** are injected inside the system instruction block to show the model the exact structural layout of thoughts, emotions, actions, and spoken text. This prevents syntax drift and guarantees format stability in long ambient runtime sessions.

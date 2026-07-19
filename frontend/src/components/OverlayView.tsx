@@ -14,6 +14,8 @@ export const OverlayView: React.FC = () => {
   const [bgType, setBgType] = useState<'green' | 'magenta' | 'blue' | 'transparent'>('green');
   const [characterScale, setCharacterScale] = useState<number>(1.0);
   const [showControls, setShowControls] = useState<boolean>(true);
+  const [latestThought, setLatestThought] = useState<string>('');
+  const [isSpeaking, setIsSpeaking] = useState<boolean>(false);
 
   // Get background color based on type
   const getBgColor = () => {
@@ -37,8 +39,15 @@ export const OverlayView: React.FC = () => {
             case 'speak':
               harness.speakPhoneme(event.phoneme);
               break;
+            case 'text':
+              setLatestThought(event.content);
+              break;
+            case 'thought_clear':
+              setLatestThought('');
+              break;
             case 'isSpeaking':
               harness.isSpeaking = event.value;
+              setIsSpeaking(event.value);
               if (!event.value) {
                 harness.setTarget('mouthOpen', 0);
                 harness.setTarget('equalizerVolume', 0);
@@ -52,6 +61,8 @@ export const OverlayView: React.FC = () => {
               break;
             case 'reset':
               harness.reset();
+              setLatestThought('');
+              setIsSpeaking(false);
               break;
           }
         } catch (err) {
@@ -82,7 +93,7 @@ export const OverlayView: React.FC = () => {
     };
   }, []);
 
-  // Auto-hide controls bar after 3 seconds of mouse inactivity
+  // Auto-hide controls bar after 4 seconds of mouse inactivity
   useEffect(() => {
     if (!showControls) return;
     const timer = setTimeout(() => {
@@ -188,10 +199,83 @@ export const OverlayView: React.FC = () => {
           justifyContent: 'center',
           alignItems: 'center',
           transform: `scale(${characterScale})`,
-          transition: 'transform 0.2s ease-out'
+          transition: 'transform 0.2s ease-out',
+          position: 'relative'
         }}
       >
         <ChefCharacter params={params} />
+
+        {/* Floating Thought Bubble (Sync Overlay) */}
+        {latestThought && (
+          <div 
+            className="thought-bubble glass-panel" 
+            style={{
+              position: 'absolute',
+              top: '12%',
+              right: '8%',
+              maxWidth: '260px',
+              background: 'rgba(168, 85, 247, 0.15)',
+              border: '1.5px solid rgba(168, 85, 247, 0.45)',
+              borderRadius: '24px',
+              padding: '14px 18px',
+              boxShadow: '0 8px 32px 0 rgba(168, 85, 247, 0.3), inset 0 0 10px rgba(168, 85, 247, 0.2)',
+              zIndex: 5,
+              backdropFilter: 'blur(8px)',
+              color: '#f3e8ff',
+              fontSize: '13px',
+              lineHeight: '1.45',
+              textAlign: 'left'
+            }}
+          >
+            {/* Connecting Circles */}
+            <div style={{
+              position: 'absolute',
+              bottom: '-10px',
+              left: '25%',
+              width: '10px',
+              height: '10px',
+              borderRadius: '50%',
+              background: 'rgba(168, 85, 247, 0.35)',
+              border: '1px solid rgba(168, 85, 247, 0.5)'
+            }} />
+            <div style={{
+              position: 'absolute',
+              bottom: '-18px',
+              left: '20%',
+              width: '6px',
+              height: '6px',
+              borderRadius: '50%',
+              background: 'rgba(168, 85, 247, 0.25)',
+              border: '1px solid rgba(168, 85, 247, 0.4)'
+            }} />
+
+            <p style={{ margin: 0, fontStyle: 'italic' }}>
+              {latestThought}
+            </p>
+            
+            {isSpeaking && (
+              <div className="vocal-equalizer" style={{ marginTop: '8px', display: 'flex', gap: '3px', justifyContent: 'flex-start' }}>
+                {new Array(8).fill(0).map((_, i) => {
+                  const randomFactor = 0.3 + Math.sin(i * 0.5) * 0.5;
+                  const h = params.equalizerVolume * 18 * randomFactor;
+                  return (
+                    <span 
+                      key={i} 
+                      className="equalizer-bar" 
+                      style={{ 
+                        width: '2px',
+                        height: `${Math.max(2, h)}px`,
+                        backgroundColor: i % 2 === 0 ? '#ec4899' : '#06b6d4',
+                        display: 'inline-block',
+                        transition: 'height 0.05s ease'
+                      }} 
+                    />
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );

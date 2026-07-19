@@ -13,16 +13,12 @@ async def lifespan(app: FastAPI):
     yield
     # Shutdown: clean up model references and clear cache
     print("Shutting down backend, cleaning up GPU memory...")
-    if runner.model is not None:
-        del runner.model
-    if runner.tokenizer is not None:
-        del runner.tokenizer
-    import torch
+    try:
+        runner.close()
+    except Exception as shutdown_err:
+        print(f"Runner shutdown close warning: {shutdown_err}")
+    import gc
     gc.collect()
-    if torch.backends.mps.is_available():
-        torch.mps.empty_cache()
-    elif torch.cuda.is_available():
-        torch.cuda.empty_cache()
 
 app = FastAPI(title="Gemma 4 VTuber Engine Backend", lifespan=lifespan)
 

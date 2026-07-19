@@ -180,6 +180,18 @@ export const Dashboard: React.FC = () => {
   useEffect(() => { voiceModeActiveRef.current = voiceModeActive; }, [voiceModeActive]);
   useEffect(() => { isListeningRef.current = isListening; }, [isListening]);
 
+  // Ambient Daydream Loop refs and states
+  const [enableDaydreamLoop, setEnableDaydreamLoop] = useState(true);
+  const [daydreamInterval, setDaydreamInterval] = useState(30);
+
+  const daydreamTimerRef = useRef<any>(null);
+  const bubbleTimeoutRef = useRef<any>(null);
+  const enableDaydreamLoopRef = useRef(true);
+  const daydreamIntervalRef = useRef(30);
+
+  useEffect(() => { enableDaydreamLoopRef.current = enableDaydreamLoop; }, [enableDaydreamLoop]);
+  useEffect(() => { daydreamIntervalRef.current = daydreamInterval; }, [daydreamInterval]);
+
   // Character State updated at 60 FPS
   const [params, setParams] = useState<RigParameters>(harnessRef.current.getParameters());
 
@@ -343,6 +355,13 @@ export const Dashboard: React.FC = () => {
       if (ttsQueueRef.current.length === 0) {
         harnessRef.current.isSpeaking = false;
         sendRigEvent({ type: 'isSpeaking', value: false });
+        resetDaydreamTimer();
+
+        if (bubbleTimeoutRef.current) clearTimeout(bubbleTimeoutRef.current);
+        bubbleTimeoutRef.current = setTimeout(() => {
+          setLatestThought('');
+          sendRigEvent({ type: 'thought_clear' });
+        }, 8000);
         
         // Auto-resume user listening loop if voiceMode is active (feedback prevention complete)
         if (voiceModeActiveRef.current) {
@@ -364,6 +383,13 @@ export const Dashboard: React.FC = () => {
       if (ttsQueueRef.current.length === 0) {
         harnessRef.current.isSpeaking = false;
         sendRigEvent({ type: 'isSpeaking', value: false });
+        resetDaydreamTimer();
+
+        if (bubbleTimeoutRef.current) clearTimeout(bubbleTimeoutRef.current);
+        bubbleTimeoutRef.current = setTimeout(() => {
+          setLatestThought('');
+          sendRigEvent({ type: 'thought_clear' });
+        }, 8000);
         
         // Auto-resume user listening loop if voiceMode is active
         if (voiceModeActiveRef.current) {
@@ -533,6 +559,54 @@ export const Dashboard: React.FC = () => {
     }
   };
 
+  const triggerDaydream = () => {
+    if (socketRef.current && socketRef.current.readyState === WebSocket.OPEN) {
+      addSysLog("[SYS] Autonomous daydream loop: prompting monologue...");
+      socketRef.current.send(JSON.stringify({
+        type: 'chat',
+        message: "Genera il prossimo monologo di Gemma. Parla del tuo mondo o di ricette magiche.",
+        mode: connectionMode
+      }));
+    } else {
+      addSysLog("[SYS] Offline: simulating ambient daydream thought...");
+      const mockThoughts = [
+        "Daydreaming about grid-lined floating cupcakes...",
+        "Evaluating the mathematical geometry of a pixel pancake...",
+        "If a soufflé rises in a 4D space, does it collapse on projection?",
+        "Spices are just codes with different hash functions..."
+      ];
+      const randomThought = mockThoughts[Math.floor(Math.random() * mockThoughts.length)];
+      setThoughtDelta(randomThought);
+      sendRigEvent({ type: 'text', content: randomThought });
+      
+      if (bubbleTimeoutRef.current) clearTimeout(bubbleTimeoutRef.current);
+      bubbleTimeoutRef.current = setTimeout(() => {
+        setThoughtDelta('');
+        setLatestThought(randomThought);
+        sendRigEvent({ type: 'thought_clear' });
+        resetDaydreamTimer();
+      }, 5000);
+    }
+  };
+
+  const resetDaydreamTimer = () => {
+    if (daydreamTimerRef.current) {
+      clearTimeout(daydreamTimerRef.current);
+    }
+    
+    if (!enableDaydreamLoopRef.current) return;
+    
+    daydreamTimerRef.current = setTimeout(() => {
+      if (
+        enableDaydreamLoopRef.current &&
+        !isSpeakingTtsRef.current &&
+        ttsQueueRef.current.length === 0
+      ) {
+        triggerDaydream();
+      }
+    }, daydreamIntervalRef.current * 1000);
+  };
+
   useEffect(() => {
     if (logScrollerRef.current) {
       logScrollerRef.current.scrollTop = logScrollerRef.current.scrollHeight;
@@ -601,6 +675,14 @@ export const Dashboard: React.FC = () => {
 
         case 'thought_start':
           stopListening();
+          if (daydreamTimerRef.current) {
+            clearTimeout(daydreamTimerRef.current);
+            daydreamTimerRef.current = null;
+          }
+          if (bubbleTimeoutRef.current) {
+            clearTimeout(bubbleTimeoutRef.current);
+            bubbleTimeoutRef.current = null;
+          }
           setThoughtDelta('');
           harnessRef.current.setEmotion('thinking', 0.8);
           setCurrentEmotion('thinking');
@@ -609,7 +691,11 @@ export const Dashboard: React.FC = () => {
           break;
 
         case 'thought_delta':
-          setThoughtDelta(prev => prev + msg.content);
+          setThoughtDelta(prev => {
+            const next = prev + msg.content;
+            sendRigEvent({ type: 'text', content: next });
+            return next;
+          });
           break;
 
         case 'thought_end':
@@ -620,11 +706,24 @@ export const Dashboard: React.FC = () => {
           isSpeakingTtsRef.current = false;
           sendRigEvent({ type: 'isSpeaking', value: false });
           addSysLog("[NEURAL] Monologue stream completed.");
+          
+          if (!enableTTS) {
+            resetDaydreamTimer();
+            if (bubbleTimeoutRef.current) clearTimeout(bubbleTimeoutRef.current);
+            bubbleTimeoutRef.current = setTimeout(() => {
+              setLatestThought('');
+              sendRigEvent({ type: 'thought_clear' });
+            }, 8000);
+          }
           break;
 
         case 'text_delta': {
           const content = msg.content;
-          setCurrentSpeech(prev => prev + content);
+          setCurrentSpeech(prev => {
+            const next = prev + content;
+            sendRigEvent({ type: 'text', content: next });
+            return next;
+          });
           if (enableTTS) {
             ttsBufferRef.current += content;
             // Split on sentence boundary indicators
@@ -689,6 +788,13 @@ export const Dashboard: React.FC = () => {
           } else {
             harnessRef.current.isSpeaking = false;
             sendRigEvent({ type: 'isSpeaking', value: false });
+            resetDaydreamTimer();
+            
+            if (bubbleTimeoutRef.current) clearTimeout(bubbleTimeoutRef.current);
+            bubbleTimeoutRef.current = setTimeout(() => {
+              setLatestThought('');
+              sendRigEvent({ type: 'thought_clear' });
+            }, 8000);
           }
           setChatLog(prev => {
             const speechText = currentSpeech.trim();
@@ -724,9 +830,17 @@ export const Dashboard: React.FC = () => {
 
   useEffect(() => {
     connectWebSocket();
+    
+    const initTimer = setTimeout(() => {
+      resetDaydreamTimer();
+    }, 6000);
+
     return () => {
+      clearTimeout(initTimer);
       if (socketRef.current) socketRef.current.close();
       if (reconnectTimeoutRef.current) clearTimeout(reconnectTimeoutRef.current);
+      if (daydreamTimerRef.current) clearTimeout(daydreamTimerRef.current);
+      if (bubbleTimeoutRef.current) clearTimeout(bubbleTimeoutRef.current);
       cleanupMicrophone();
     };
   }, []);
@@ -1218,6 +1332,55 @@ export const Dashboard: React.FC = () => {
             </div>
           </div>
 
+          {/* Ambient Daydream Loop Panel */}
+          <div className="setting-group">
+            <label>Ambient Daydream Loop</label>
+            <div className="toggle-container" style={{ marginBottom: '8px' }}>
+              <button 
+                type="button"
+                className={`toggle-btn ${enableDaydreamLoop ? 'selected' : ''}`}
+                onClick={() => {
+                  setEnableDaydreamLoop(true);
+                  addSysLog("[SYS] Ambient daydream loop activated.");
+                  setTimeout(() => resetDaydreamTimer(), 500);
+                }}
+              >
+                Active
+              </button>
+              <button 
+                type="button"
+                className={`toggle-btn ${!enableDaydreamLoop ? 'selected' : ''}`}
+                onClick={() => {
+                  setEnableDaydreamLoop(false);
+                  if (daydreamTimerRef.current) {
+                    clearTimeout(daydreamTimerRef.current);
+                    daydreamTimerRef.current = null;
+                  }
+                  addSysLog("[SYS] Ambient daydream loop deactivated.");
+                }}
+              >
+                Disabled
+              </button>
+            </div>
+            {enableDaydreamLoop && (
+              <div className="animation-fade" style={{ marginTop: '8px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', opacity: 0.8, marginBottom: '4px' }}>
+                  <label>Interval Between Daydreams</label>
+                  <span>{daydreamInterval}s</span>
+                </div>
+                <input 
+                  type="range"
+                  min="10"
+                  max="120"
+                  step="5"
+                  value={daydreamInterval}
+                  onChange={(e) => setDaydreamInterval(parseInt(e.target.value))}
+                  style={{ width: '100%', accentColor: '#06b6d4' }}
+                />
+              </div>
+            )}
+          </div>
+
           {/* Speech Synthesis (TTS) Control Panel */}
           <div className="setting-group">
             <label>Speech Synthesis (TTS)</label>
@@ -1437,30 +1600,76 @@ export const Dashboard: React.FC = () => {
               </div>
             ))}
 
-            {/* Subtitles Overlay */}
-            {(currentSpeech || harnessRef.current.isSpeaking) && (
-              <div className="speech-overlay glass-panel animation-fade">
-                <p>
-                  {currentSpeech}
+            {/* Holographic Thought Bubble */}
+            {(thoughtDelta || latestThought || currentSpeech) && (
+              <div 
+                className="thought-bubble speech-overlay glass-panel animation-fade" 
+                style={{
+                  position: 'absolute',
+                  top: '12%',
+                  right: '8%',
+                  maxWidth: '260px',
+                  background: 'rgba(168, 85, 247, 0.15)',
+                  border: '1.5px solid rgba(168, 85, 247, 0.45)',
+                  borderRadius: '24px',
+                  padding: '14px 18px',
+                  boxShadow: '0 8px 32px 0 rgba(168, 85, 247, 0.3), inset 0 0 10px rgba(168, 85, 247, 0.2)',
+                  zIndex: 5,
+                  backdropFilter: 'blur(8px)',
+                  color: '#f3e8ff',
+                  fontSize: '13px',
+                  lineHeight: '1.45',
+                  textAlign: 'left'
+                }}
+              >
+                {/* Connecting Circles */}
+                <div style={{
+                  position: 'absolute',
+                  bottom: '-10px',
+                  left: '25%',
+                  width: '10px',
+                  height: '10px',
+                  borderRadius: '50%',
+                  background: 'rgba(168, 85, 247, 0.35)',
+                  border: '1px solid rgba(168, 85, 247, 0.5)'
+                }} />
+                <div style={{
+                  position: 'absolute',
+                  bottom: '-18px',
+                  left: '20%',
+                  width: '6px',
+                  height: '6px',
+                  borderRadius: '50%',
+                  background: 'rgba(168, 85, 247, 0.25)',
+                  border: '1px solid rgba(168, 85, 247, 0.4)'
+                }} />
+
+                <p style={{ margin: 0, fontStyle: 'italic' }}>
+                  {thoughtDelta || latestThought || currentSpeech}
                   <span className="speech-cursor" />
                 </p>
                 
-                <div className="vocal-equalizer">
-                  {new Array(10).fill(0).map((_, i) => {
-                    const randomFactor = 0.3 + Math.sin(i * 0.5) * 0.5;
-                    const h = params.equalizerVolume * 22 * randomFactor;
-                    return (
-                      <span 
-                        key={i} 
-                        className="equalizer-bar" 
-                        style={{ 
-                          height: `${Math.max(2, h)}px`,
-                          backgroundColor: i % 2 === 0 ? 'var(--neon-pink)' : 'var(--neon-cyan)'
-                        }} 
-                      />
-                    );
-                  })}
-                </div>
+                {(harnessRef.current.isSpeaking || isSpeakingTtsRef.current) && (
+                  <div className="vocal-equalizer" style={{ marginTop: '8px', display: 'flex', gap: '3px', justifyContent: 'flex-start' }}>
+                    {new Array(8).fill(0).map((_, i) => {
+                      const randomFactor = 0.3 + Math.sin(i * 0.5) * 0.5;
+                      const h = params.equalizerVolume * 18 * randomFactor;
+                      return (
+                        <span 
+                          key={i} 
+                          className="equalizer-bar" 
+                          style={{ 
+                            width: '2px',
+                            height: `${Math.max(2, h)}px`,
+                            backgroundColor: i % 2 === 0 ? '#ec4899' : '#06b6d4',
+                            display: 'inline-block',
+                            transition: 'height 0.05s ease'
+                          }} 
+                        />
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             )}
           </div>
