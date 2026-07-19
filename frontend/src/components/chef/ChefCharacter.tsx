@@ -18,6 +18,69 @@ interface ChefCharacterProps {
   onCameraChange?: (zoom: number, x: number, y: number) => void;
 }
 
+class Live2DRiggingHarness {
+  private paramIndices: Record<string, number> = {};
+  private writeMethod: 'wasm' | 'sdk' | 'fallback' = 'fallback';
+  private wasmValues: Float32Array | null = null;
+  private coreModel: any = null;
+
+  constructor(model: any) {
+    try {
+      const coreModel = model.internalModel?.coreModel;
+      if (!coreModel) {
+        console.warn("RiggingHarness: coreModel not found, using fallback");
+        return;
+      }
+      this.coreModel = coreModel;
+
+      // Method B: SDK Index-based access
+      if (typeof coreModel.getParameterCount === 'function' && typeof coreModel.setParameterValue === 'function') {
+        const count = coreModel.getParameterCount();
+        for (let i = 0; i < count; i++) {
+          const idHandle = coreModel.getParameterId(i);
+          const idStr = idHandle?.getString ? idHandle.getString() : (idHandle?.id || idHandle);
+          if (idStr) {
+            this.paramIndices[idStr] = i;
+          }
+        }
+        this.writeMethod = 'sdk';
+        console.log("RiggingHarness: Successfully initialized Method B (SDK Index)");
+        return;
+      }
+    } catch (e) {
+      console.error("Error initializing RiggingHarness:", e);
+    }
+    console.log("RiggingHarness: Falling back to Method C (String-based lookup)");
+  }
+
+  public setParameter(id: string, value: number) {
+    if (this.writeMethod === 'wasm' && this.wasmValues) {
+      const idx = this.paramIndices[id];
+      if (idx !== undefined) {
+        this.wasmValues[idx] = value;
+        return;
+      }
+    }
+
+    if (this.writeMethod === 'sdk' && this.coreModel) {
+      const idx = this.paramIndices[id];
+      if (idx !== undefined) {
+        this.coreModel.setParameterValue(idx, value);
+        return;
+      }
+    }
+
+    // Fallback Method C: try various standard SDK methods
+    if (this.coreModel) {
+      if (typeof this.coreModel.setParameterValueById === 'function') {
+        this.coreModel.setParameterValueById(id, value);
+      } else if (typeof this.coreModel.setParameterValue === 'function') {
+        this.coreModel.setParameterValue(id, value);
+      }
+    }
+  }
+}
+
 export const ChefCharacter: React.FC<ChefCharacterProps> = ({ 
   params, 
   showSkeleton = false, 
@@ -31,6 +94,7 @@ export const ChefCharacter: React.FC<ChefCharacterProps> = ({
   const pixiAppRef = useRef<any>(null);
   const live2DModelRef = useRef<any>(null);
   const paramsRef = useRef(params);
+  const riggingHarnessRef = useRef<Live2DRiggingHarness | null>(null);
   
   const cameraZoomRef = useRef(cameraZoom);
   const cameraXRef = useRef(cameraX);
@@ -144,8 +208,13 @@ export const ChefCharacter: React.FC<ChefCharacterProps> = ({
       pixiAppRef.current = app;
 
       // Load Hiyori Pro Live2D model to avoid the black box rendering bug of the free model
-      pixiGlobal.live2d.Live2DModel.from('/hiyori_pro/hiyori_pro_t11.model3.json', { autoUpdate: false, autoInteract: false }).then((model: any) => {
+      pixiGlobal.live2d.Live2DModel.from('/hiyori_pro/hiyori_pro_t11.model3.json', { 
+        autoUpdate: false, 
+        autoInteract: false,
+        idleMotionGroup: 'none' // Prevents default idle animations from starting on load
+      }).then((model: any) => {
         if (isDestroyed || app.destroyed) return;
+
         live2DModelRef.current = model;
 
         // Store the original dimension values to prevent scale compounding
@@ -164,14 +233,64 @@ export const ChefCharacter: React.FC<ChefCharacterProps> = ({
 
         app.stage.addChild(model);
 
+        // Explicitly disable automatic rendering updates and stop motions AFTER adding to stage
+        // to prevent the display lifecycle event from automatically starting background idle timelines.
+        model.autoUpdate = false;
+        if (model.internalModel && model.internalModel.motionManager) {
+          const mm = model.internalModel.motionManager;
+          mm.autoPlayIdle = false;
+          if (mm.groups) {
+            mm.groups.idle = '';
+            mm.groups.Idle = '';
+          }
+          mm.stopAllMotions();
+        }
+
+        // Initialize direct parameters binding / custom rigging runtime
+        riggingHarnessRef.current = new Live2DRiggingHarness(model);
+
         // Add tick callback to apply real-time manual and physical spring offsets
         app.ticker.add(() => {
-          if (!model.internalModel || !model.internalModel.coreModel) return;
+          const harness = riggingHarnessRef.current;
+          if (!harness) return;
 
-          // 1. Manually update the model's timeline (motion, internal physics)
+          const currentParams = paramsRef.current;
+
+          // 1. Overwrite target parameters with our physical spring offsets first
+          // Yaw/Pitch/Roll: Angles are -30 to 30 degrees in Live2D standard
+          harness.setParameter('ParamAngleX', currentParams.headYaw * 30);
+          harness.setParameter('ParamAngleY', currentParams.headPitch * 30);
+          harness.setParameter('ParamAngleZ', currentParams.headRoll * 30);
+
+          // Eyes Gaze: -1 to 1
+          harness.setParameter('ParamEyeBallX', currentParams.eyeBallX);
+          harness.setParameter('ParamEyeBallY', currentParams.eyeBallY);
+
+          // Eyelids: 0 (closed) to 1 (open)
+          harness.setParameter('ParamEyeLOpen', currentParams.eyeLOpen);
+          harness.setParameter('ParamEyeROpen', currentParams.eyeROpen);
+
+          // Mouth Open: 0 to 1; Mouth Form (Smile/Sad): -1 to 1
+          harness.setParameter('ParamMouthOpenY', currentParams.mouthOpen);
+          harness.setParameter('ParamMouthForm', currentParams.mouthForm);
+
+          // Body Angle X/Y/Z: -10 to 10 in Live2D standard
+          harness.setParameter('ParamBodyAngleX', currentParams.bodyYaw * 10);
+          harness.setParameter('ParamBodyAngleY', currentParams.bodyPitch * 10);
+          harness.setParameter('ParamBodyAngleZ', currentParams.bodyRoll * 10);
+
+          // Blush: 0 to 1
+          harness.setParameter('ParamCheek', currentParams.blush);
+
+          // Ambient Breathing: 0 to 1
+          harness.setParameter('ParamBreath', currentParams.chestBreath);
+
+          // 2. Manually update the model's timeline (motion, internal physics, mesh deformation)
+          // Running model.update() AFTER writing parameters ensures physics sways (hair/scarf)
+          // and vertex deforms are computed based on our custom head/body angles!
           model.update(app.ticker.elapsedMS);
 
-          // 2. Smoothly lerp camera zoom and panning coordinates towards targets
+          // 3. Smoothly lerp camera zoom and panning coordinates towards targets
           const lerpSpeed = 0.12; // smooth operator camera slide
           currentZoom += (cameraZoomRef.current - currentZoom) * lerpSpeed;
           currentX += (cameraXRef.current - currentX) * lerpSpeed;
@@ -181,39 +300,6 @@ export const ChefCharacter: React.FC<ChefCharacterProps> = ({
           model.x = baseX + currentX;
           model.y = baseY + currentY;
           model.scale.set(baseScale * currentZoom);
-
-          // 3. Overwrite target parameters with our physical spring offsets
-          const currentParams = paramsRef.current;
-          const coreModel = model.internalModel.coreModel;
-
-          // Map RigParameters to Live2D standard parameters
-          // Yaw/Pitch/Roll: Angles are -30 to 30 degrees in Live2D standard
-          coreModel.setParameterValueById('ParamAngleX', currentParams.headYaw * 30);
-          coreModel.setParameterValueById('ParamAngleY', currentParams.headPitch * 30);
-          coreModel.setParameterValueById('ParamAngleZ', currentParams.headRoll * 30);
-
-          // Eyes Gaze: -1 to 1
-          coreModel.setParameterValueById('ParamEyeBallX', currentParams.eyeBallX);
-          coreModel.setParameterValueById('ParamEyeBallY', currentParams.eyeBallY);
-
-          // Eyelids: 0 (closed) to 1 (open)
-          coreModel.setParameterValueById('ParamEyeLOpen', currentParams.eyeLOpen);
-          coreModel.setParameterValueById('ParamEyeROpen', currentParams.eyeROpen);
-
-          // Mouth Open: 0 to 1; Mouth Form (Smile/Sad): -1 to 1
-          coreModel.setParameterValueById('ParamMouthOpenY', currentParams.mouthOpen);
-          coreModel.setParameterValueById('ParamMouthForm', currentParams.mouthForm);
-
-          // Body Angle X/Y/Z: -10 to 10 in Live2D standard
-          coreModel.setParameterValueById('ParamBodyAngleX', currentParams.bodyYaw * 10);
-          coreModel.setParameterValueById('ParamBodyAngleY', currentParams.bodyPitch * 10);
-          coreModel.setParameterValueById('ParamBodyAngleZ', currentParams.bodyRoll * 10);
-
-          // Blush: 0 to 1
-          coreModel.setParameterValueById('ParamCheek', currentParams.blush);
-
-          // Ambient Breathing: 0 to 1
-          coreModel.setParameterValueById('ParamBreath', currentParams.chestBreath);
         });
       }).catch((err: any) => {
         console.error("Failed to load Live2D model:", err);

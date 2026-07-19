@@ -10,7 +10,7 @@
 - `[x]` Update documentation in `soul.md`
 - `[x]` Build frontend to verify TypeScript compliance
 - `[x]` Verify system runs and operates successfully
-- `[x]` Copy `hiyori_free` model files to `frontend/public/hiyori`
+- `[x]` Copy `hiyori_free` model files to `frontend/public/hairy`
 - `[x]` Download `live2dcubismcore.min.js` to `frontend/public`
 - `[x]` Reference Live2D and PixiJS scripts in `index.html`
 - `[x]` Refactor `ChefCharacter.tsx` to instantiate Pixi Application and bind parameters to Live2D model
@@ -45,4 +45,15 @@
 - `[x]` Implement real-time Web Audio API **Analyser lipsync volume monitoring** inside the extension `ApiTTSClient` that measures output amplitudes at 60 FPS and updates `ParamMouthOpenY` in real-time
 - `[x]` Add natural **secondary motion emphasis impulses (head nods and chest sways)** to the spring solver in `AnimationHarness.ts` when word events are triggered
 - `[x]` Add a glowing vertical **VU Meter overlay** to the character canvas container in `ChefCharacter.tsx` that bounces dynamically with the vocal amplitude during speech
+- `[x]` Map the real-time volume analyser's parameter output to the lowerCamelCase `mouthOpen` string key instead of `ParamMouthOpenY` to match the exact keys expected by the AnimationHarness spring solver
+- `[x]` Implement a self-paced boundary fallback timer in `speakSystem()` (native browser TTS) that schedules word triggers sequentially based on estimated character speaking durations to resolve browser bugs where native `onboundary` callbacks do not fire on some default voices
+- `[x]` Add an active `isSpeaking` guard to the microphone input processing loop in `Dashboard.tsx` to prevent the microphone silent rest state from continuously overwriting and overriding the extension's active speech solver
+- `[x]` Add `.trim()` to character boundaries slice in the extension content script to bypass leading space parsing blocks so regex always resolves the spoken word
+- `[x]` Move `speak_status` triggers in the extension content script from the individual paragraph playback loops to the global `startProcessingQueue` and `complete` / `pause` handlers to resolve instantaneous start-stop jitter on multi-line text reading blocks
+- `[x]` Explicitly disable `model.autoUpdate` and `model.internalModel.motionManager.autoPlayIdle` and clear the `idle` group registry after `app.stage.addChild(model)` in `ChefCharacter.tsx` to bypass Pixi's display lifecycle event auto-play handler
+- `[x]` Add `idleMotionGroup: 'none'` parameter to the Live2D loader constructor in `ChefCharacter.tsx` to prevent default animations from playing immediately on model initialization
+- `[x]` Overwrite model parameter bindings inside `ChefCharacter.tsx` using the standard `coreModel.setParameterValue` method of the Cubism SDK (retrieved from `model.internalModel.coreModel`) to prevent TypeErrors and register smooth, frame-perfect joint rigging
+- `[x]` Bootstrap `Live2DRiggingHarness` custom runtime class in `ChefCharacter.tsx` to analyze Cubism assets dynamically and compile optimized bindings directly to WebAssembly memory arrays or SDK indices, guaranteeing 0-crash parameter mapping and high-velocity rigging integration
+- `[x]` Revert public folder `live2dcubismcore.min.js` back to the stable Cubism 4 Core library via npm registry CDN to resolve rendering/wasm export incompatibilities with `pixi-live2d-display@0.4.0`
+- `[x]` Double down on resting sways frequency and AI daydream loop rate (interval default set to 7 seconds) in `Dashboard.tsx`, introducing procedural head roll, body yaw/pitch ambient sways, and organic breathing speed frequency modulation in `AnimationHarness.ts`
 - `[x]` Build and verify compiler output

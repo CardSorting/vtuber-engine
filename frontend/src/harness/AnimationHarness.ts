@@ -69,8 +69,14 @@ export class AnimationHarness {
   // Ambient attention offsets & Lissajous variables
   private ambientHeadYaw = 0;
   private ambientHeadPitch = 0;
+  private ambientHeadRoll = 0;
   private targetHeadYawOffset = 0;
   private targetHeadPitchOffset = 0;
+  private targetHeadRollOffset = 0;
+  private ambientBodyYaw = 0;
+  private ambientBodyPitch = 0;
+  private targetBodyYawOffset = 0;
+  private targetBodyPitchOffset = 0;
   private ambientEyeX = 0;
   private ambientEyeY = 0;
   
@@ -125,8 +131,14 @@ export class AnimationHarness {
     
     this.ambientHeadYaw = 0;
     this.ambientHeadPitch = 0;
+    this.ambientHeadRoll = 0;
     this.targetHeadYawOffset = 0;
     this.targetHeadPitchOffset = 0;
+    this.targetHeadRollOffset = 0;
+    this.ambientBodyYaw = 0;
+    this.ambientBodyPitch = 0;
+    this.targetBodyYawOffset = 0;
+    this.targetBodyPitchOffset = 0;
     this.ambientEyeX = 0;
     this.ambientEyeY = 0;
 
@@ -380,8 +392,9 @@ export class AnimationHarness {
   public update(dt: number) {
     dt = Math.min(dt, 0.1);
 
-    // 1. Procedural Breathing (Sine wave)
-    this.breathPhase += dt * 1.8;
+    // 1. Procedural Breathing (Sine wave with organic speed variance)
+    const breathSpeed = 1.8 + Math.sin(this.breathPhase * 0.15) * 0.3;
+    this.breathPhase += dt * breathSpeed;
     const breathingPitch = Math.sin(this.breathPhase + 0.5) * 0.04;
     const breathingBodyY = Math.sin(this.breathPhase) * 0.02;
     this.states['chestBreath'].target = Math.sin(this.breathPhase) * 0.04;
@@ -505,18 +518,19 @@ export class AnimationHarness {
         target += this.ambientHeadPitch + breathingPitch + Math.cos(this.breathPhase * 0.25) * 0.02;
       }
       if (k === 'headRoll') {
-        target += Math.sin(this.breathPhase * 0.17) * 0.02;
+        target += this.ambientHeadRoll + Math.sin(this.breathPhase * 0.17) * 0.02;
       }
       if (k === 'bodyYaw') {
-        // Body trails head yaw smoothly
-        target += this.states['headYaw'].current * 0.2 + Math.sin(this.breathPhase * 0.2) * 0.02;
+        // Body trails head yaw smoothly and responds to ambient body yaw offsets
+        target += this.ambientBodyYaw + this.states['headYaw'].current * 0.2 + Math.sin(this.breathPhase * 0.2) * 0.02;
       }
       if (k === 'bodyPitch') {
-        target += breathingBodyY + Math.cos(this.breathPhase * 0.15) * 0.01;
+        // Body trails ambient pitch offsets
+        target += this.ambientBodyPitch + breathingBodyY + Math.cos(this.breathPhase * 0.15) * 0.01;
       }
       if (k === 'bodyRoll') {
-        // Body rolls opposite of head roll to maintain weight center of gravity!
-        target += -this.states['headRoll'].current * 0.15;
+        // Body rolls opposite of head roll to maintain weight center of gravity (and offsets by ambient head roll in opposition!)
+        target += -this.states['headRoll'].current * 0.15 + (this.ambientHeadRoll * -0.5);
       }
       if (k === 'eyeBallX') {
         target += this.ambientEyeX;
@@ -643,19 +657,31 @@ export class AnimationHarness {
     if (this.microMoveTimer <= 0) {
       // Soft ambient attention shifts (looking slightly around)
       const rand = Math.random();
-      if (rand < 0.5) {
+      if (rand < 0.2) {
         this.targetHeadYawOffset = 0;
         this.targetHeadPitchOffset = 0;
+        this.targetHeadRollOffset = 0;
+        this.targetBodyYawOffset = 0;
+        this.targetBodyPitchOffset = 0;
       } else {
-        this.targetHeadYawOffset = (Math.random() - 0.5) * 0.08;
-        this.targetHeadPitchOffset = (Math.random() - 0.5) * 0.05;
+        // High-frequency, expressive micro yaw, pitch, roll and body offsets sways
+        this.targetHeadYawOffset = (Math.random() - 0.5) * 0.32;
+        this.targetHeadPitchOffset = (Math.random() - 0.5) * 0.20;
+        this.targetHeadRollOffset = this.targetHeadYawOffset * -0.25;
+        this.targetBodyYawOffset = this.targetHeadYawOffset * 0.35;
+        this.targetBodyPitchOffset = this.targetHeadPitchOffset * 0.25;
       }
-      this.microMoveTimer = Math.random() * 4 + 3; // Shift attention every 3 to 7 seconds
+      // Shuffle sways every 1.2 to 2.8 seconds for an extremely active and responsive resting posture
+      this.microMoveTimer = Math.random() * 1.6 + 1.2;
     }
 
-    // Smoothly low-pass filter the ambient attention offsets
-    this.ambientHeadYaw += (this.targetHeadYawOffset - this.ambientHeadYaw) * dt * 2.0;
-    this.ambientHeadPitch += (this.targetHeadPitchOffset - this.ambientHeadPitch) * dt * 2.0;
+    // Smoothly low-pass filter all the ambient attention offsets with faster interpolation speed
+    const interpSpeed = dt * 4.5;
+    this.ambientHeadYaw += (this.targetHeadYawOffset - this.ambientHeadYaw) * interpSpeed;
+    this.ambientHeadPitch += (this.targetHeadPitchOffset - this.ambientHeadPitch) * interpSpeed;
+    this.ambientHeadRoll += (this.targetHeadRollOffset - this.ambientHeadRoll) * interpSpeed;
+    this.ambientBodyYaw += (this.targetBodyYawOffset - this.ambientBodyYaw) * interpSpeed;
+    this.ambientBodyPitch += (this.targetBodyPitchOffset - this.ambientBodyPitch) * interpSpeed;
   }
 
   public setEmotion(emotion: string, intensity: number = 1.0) {

@@ -142,12 +142,12 @@ export const Dashboard: React.FC = () => {
 
   // Ambient Daydream Loop refs and states
   const [enableDaydreamLoop, setEnableDaydreamLoop] = useState(true);
-  const [daydreamInterval, setDaydreamInterval] = useState(30);
+  const [daydreamInterval, setDaydreamInterval] = useState(7);
 
   const daydreamTimerRef = useRef<any>(null);
   const bubbleTimeoutRef = useRef<any>(null);
   const enableDaydreamLoopRef = useRef(true);
-  const daydreamIntervalRef = useRef(30);
+  const daydreamIntervalRef = useRef(7);
 
   useEffect(() => { enableDaydreamLoopRef.current = enableDaydreamLoop; }, [enableDaydreamLoop]);
   useEffect(() => { daydreamIntervalRef.current = daydreamInterval; }, [daydreamInterval]);
@@ -738,8 +738,8 @@ export const Dashboard: React.FC = () => {
       const dt = (time - prevTimeRef.current) / 1000;
       const harness = harnessRef.current;
       
-      // Calculate Microphone voice input mapping
-      if (enableMicLipSync && analyserRef.current && audioBufferRef.current) {
+      // Calculate Microphone voice input mapping (bypass if extension is actively speaking)
+      if (enableMicLipSync && analyserRef.current && audioBufferRef.current && !harness.isSpeaking) {
         analyserRef.current.getByteTimeDomainData(audioBufferRef.current);
         
         let maxVal = 0;

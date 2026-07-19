@@ -1,7 +1,7 @@
 INFO:     Will watch for changes in these directories: ['/Users/bozoegg/Desktop/vtuber-engine']
 INFO:     Uvicorn running on http://127.0.0.1:8000 (Press CTRL+C to quit)
-INFO:     Started reloader process [20549] using WatchFiles
-INFO:     Started server process [20581]
+INFO:     Started reloader process [24418] using WatchFiles
+INFO:     Started server process [24450]
 INFO:     Waiting for application startup.
 INFO:     Application startup complete.
 /Users/bozoegg/.pyenv/versions/3.13.6/lib/python3.13/site-packages/huggingface_hub/utils/_validators.py:205: UserWarning: The `local_dir_use_symlinks` argument is deprecated and ignored in `hf_hub_download`. Downloading to a local directory does not use symlinks anymore.
@@ -10,7 +10,7 @@ Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF
 llama_kv_cache_iswa: using full-size SWA cache (ref: https://github.com/ggml-org/llama.cpp/pull/13194#issuecomment-2868343055)
 llama_kv_cache: the V embeddings have different sizes across layers and FA is not enabled - padding V cache to 512
 llama_kv_cache: the V embeddings have different sizes across layers and FA is not enabled - padding V cache to 512
-INFO:     127.0.0.1:50911 - "WebSocket /ws" [accepted]
+INFO:     127.0.0.1:51909 - "WebSocket /ws" [accepted]
 INFO:     connection open
-INFO:     127.0.0.1:50913 - "WebSocket /ws" [accepted]
+INFO:     127.0.0.1:51911 - "WebSocket /ws" [accepted]
 INFO:     connection open
