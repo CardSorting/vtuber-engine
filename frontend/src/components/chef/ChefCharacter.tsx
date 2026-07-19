@@ -1,12 +1,32 @@
 import React from 'react';
 import type { RigParameters } from '../../harness/AnimationHarness';
 
+export interface Creature {
+  type: 'cat' | 'duck' | 'dog' | 'pig';
+  x: number;
+  y: number;
+  scale: number;
+}
+
 interface ChefCharacterProps {
   params: RigParameters;
   showSkeleton?: boolean;
+  activeCreature?: Creature | null;
 }
 
-export const ChefCharacter: React.FC<ChefCharacterProps> = ({ params, showSkeleton = false }) => {
+export const ChefCharacter: React.FC<ChefCharacterProps> = ({ params, showSkeleton = false, activeCreature = null }) => {
+  // Local animation clock for creatures (60 FPS)
+  const [animTime, setAnimTime] = React.useState(0);
+  React.useEffect(() => {
+    let reqId: number;
+    const tick = (t: number) => {
+      setAnimTime(t * 0.001);
+      reqId = requestAnimationFrame(tick);
+    };
+    reqId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(reqId);
+  }, []);
+
   // Rig parameter mapping to pixel offsets
   const headX = params.headYaw * 32;
   const headY = -params.headPitch * 24;
@@ -156,6 +176,167 @@ export const ChefCharacter: React.FC<ChefCharacterProps> = ({ params, showSkelet
   const pinWobble = Math.sin(params.utensilRot * 9) * 15;
   const hatLogoJiggleY = Math.sin(params.utensilRot * 10) * 3;
   const seamJiggleY = Math.sin(params.utensilRot * 8) * 3;
+  // Draw creature helper
+  // Draw creature helper
+  const renderCreature = () => {
+    if (!activeCreature) return null;
+    const { type, x, y, scale } = activeCreature;
+    
+    // Smooth 60fps organic animations driven by animTime
+    // Cat Animations
+    const catTailSway = Math.sin(animTime * 6) * 16;
+    const catBreath = 1.0 + Math.sin(animTime * 3.5) * 0.04;
+    const catHeadTilt = Math.sin(animTime * 4) * 8;
+    const catEarWiggle = Math.cos(animTime * 8) * 5;
+    const catBlink = (Math.sin(animTime * 0.7) > 0.94) ? 0.1 : 1.0;
+
+    // Duck Animations
+    const duckWaddleX = Math.sin(animTime * 7) * 8;
+    const duckBobY = Math.abs(Math.sin(animTime * 7)) * -6;
+    const duckHeadBob = Math.cos(animTime * 7) * 8;
+    const duckBeakOpen = 1.0 + Math.abs(Math.sin(animTime * 11)) * 0.4;
+    const duckWingAngle = Math.sin(animTime * 16) * 22;
+
+    // Dog Animations
+    const dogTailAngle = Math.sin(animTime * 22) * 28;
+    const dogBreath = 1.0 + Math.sin(animTime * 4.5) * 0.03;
+    const dogHeadTilt = Math.sin(animTime * 5) * 9;
+    const dogEarL = Math.sin(animTime * 8) * 14;
+    const dogTongueY = Math.abs(Math.sin(animTime * 12)) * 3;
+
+    // Pig Animations
+    const pigSnoutX = Math.sin(animTime * 14) * 1.5;
+    const pigSnoutY = Math.cos(animTime * 14) * 1.0;
+    const pigTailSway = Math.sin(animTime * 16) * 18;
+    const pigHeadTilt = Math.sin(animTime * 3.5) * 7;
+    const pigScaleY = 1.0 + Math.sin(animTime * 3) * 0.04;
+    
+    return (
+      <g transform={`translate(${x}, ${y}) scale(${scale})`} style={{ transition: 'opacity 0.5s ease-in-out' }}>
+        {type === 'cat' && (
+          <g>
+            {/* Tail */}
+            <path 
+              d="M -10 10 Q -22 15 -15 -18" 
+              fill="none" 
+              stroke="#f43f5e" 
+              strokeWidth="4" 
+              strokeLinecap="round" 
+              transform={`rotate(${catTailSway} -10 10)`} 
+            />
+            {/* Body */}
+            <ellipse cx="0" cy="10" rx="18" ry={12 * catBreath} fill="#fda4af" stroke="#f43f5e" strokeWidth="1.5" />
+            {/* Head */}
+            <g transform={`translate(0, ${(catBreath - 1) * -8}) rotate(${catHeadTilt} 10 -4)`}>
+              <circle cx="10" cy="-4" r="12" fill="#fda4af" stroke="#f43f5e" strokeWidth="1.5" />
+              {/* Ears */}
+              <polygon points="2,-13 -4,-22 6,-15" fill="#f43f5e" transform={`rotate(${catEarWiggle} 2 -13)`} />
+              <polygon points="14,-13 18,-24 10,-15" fill="#f43f5e" transform={`rotate(${-catEarWiggle} 14 -13)`} />
+              {/* Eyes */}
+              <ellipse cx="6" cy="-6" rx="1.5" ry={2 * catBlink} fill="#0f172a" />
+              <ellipse cx="14" cy="-6" rx="1.5" ry={2 * catBlink} fill="#0f172a" />
+              {/* Nose & Whiskers */}
+              <circle cx="10" cy="-3" r="1" fill="#f43f5e" />
+              <line x1="8" y1="-2" x2="3" y2="-4" stroke="#f43f5e" strokeWidth="0.8" />
+              <line x1="8" y1="-1" x2="2" y2="-1" stroke="#f43f5e" strokeWidth="0.8" />
+              <line x1="12" y1="-2" x2="17" y2="-4" stroke="#f43f5e" strokeWidth="0.8" />
+              <line x1="12" y1="-1" x2="18" y2="-1" stroke="#f43f5e" strokeWidth="0.8" />
+            </g>
+            {/* Paws */}
+            <ellipse cx="-8" cy="20" rx="4" ry="3" fill="#f43f5e" />
+            <ellipse cx="8" cy="20" rx="4" ry="3" fill="#f43f5e" />
+          </g>
+        )}
+        
+        {type === 'duck' && (
+          <g transform={`translate(${duckWaddleX}, ${duckBobY})`}>
+            {/* Body */}
+            <ellipse cx="0" cy="10" rx="18" ry="12" fill="#fef08a" stroke="#eab308" strokeWidth="1.5" />
+            {/* Wing */}
+            <ellipse cx="-2" cy="10" rx="8" ry="5" fill="#facc15" transform={`rotate(${duckWingAngle} -2 10)`} />
+            {/* Head */}
+            <g transform={`rotate(${duckHeadBob} 12 -4)`}>
+              <circle cx="12" cy="-4" r="10" fill="#fef08a" stroke="#eab308" strokeWidth="1.5" />
+              {/* Beak */}
+              <path d="M 20 -6 L 27 -4 L 20 -2 Q 22 -4 20 -6" fill="#f97316" stroke="#ea580c" strokeWidth="1" transform={`scaleY(${duckBeakOpen})`} />
+              {/* Eye */}
+              <circle cx="14" cy="-6" r="1.5" fill="#0f172a" />
+            </g>
+            {/* Feet */}
+            <path d="M -6 20 L -8 24 L -4 24 Z" fill="#f97316" />
+            <path d="M 6 20 L 4 24 L 8 24 Z" fill="#f97316" />
+          </g>
+        )}
+        
+        {type === 'dog' && (
+          <g>
+            {/* Tail */}
+            <path 
+              d="M -12 12 Q -18 18 -22 10" 
+              fill="none" 
+              stroke="#d97706" 
+              strokeWidth="3" 
+              strokeLinecap="round" 
+              transform={`rotate(${dogTailAngle} -12 12)`} 
+            />
+            {/* Body */}
+            <ellipse cx="0" cy="10" rx="20" ry={13 * dogBreath} fill="#f59e0b" stroke="#d97706" strokeWidth="1.5" />
+            {/* Head */}
+            <g transform={`translate(0, ${(dogBreath - 1) * -8}) rotate(${dogHeadTilt} 12 -4)`}>
+              <ellipse cx="12" cy="-4" rx="11" ry="11" fill="#f59e0b" stroke="#d97706" strokeWidth="1.5" />
+              {/* Floppy Ear */}
+              <path d="M 8 -12 Q 2 -8 4 2" fill="none" stroke="#d97706" strokeWidth="4.5" strokeLinecap="round" transform={`rotate(${dogEarL} 8 -12)`} />
+              {/* Eyes */}
+              <circle cx="10" cy="-6" r="1.5" fill="#0f172a" />
+              <circle cx="17" cy="-6" r="1.5" fill="#0f172a" />
+              {/* Snout */}
+              <ellipse cx="16" cy="-2" rx="4" ry="3" fill="#fef3c7" />
+              <circle cx="17" cy="-3" r="1.2" fill="#0f172a" />
+              {/* Panting tongue */}
+              <path d="M 16 -1 Q 18 4 19 2 Z" fill="#f43f5e" transform={`translate(0, ${dogTongueY})`} />
+            </g>
+            {/* Feet */}
+            <ellipse cx="-8" cy="21" rx="4" ry="3" fill="#d97706" />
+            <ellipse cx="8" cy="21" rx="4" ry="3" fill="#d97706" />
+          </g>
+        )}
+        
+        {type === 'pig' && (
+          <g>
+            {/* Curly Tail */}
+            <path 
+              d="M -12 10 Q -20 12 -15 4 Q -10 0 -17 -2" 
+              fill="none" 
+              stroke="#db2777" 
+              strokeWidth="1.8" 
+              transform={`rotate(${pigTailSway} -12 10)`} 
+            />
+            {/* Body */}
+            <ellipse cx="0" cy="10" rx="19" ry="14 * pigScaleY" fill="#fbcfe8" stroke="#db2777" strokeWidth="1.5" />
+            {/* Head */}
+            <g transform={`translate(0, ${(pigScaleY - 1) * -8}) rotate(${pigHeadTilt} 12 -2)`}>
+              <circle cx="12" cy="-2" r="11" fill="#fbcfe8" stroke="#db2777" strokeWidth="1.5" />
+              {/* Ears */}
+              <polygon points="5,-11 0,-18 9,-13" fill="#db2777" transform={`rotate(${pigTailSway * 0.4} 5 -11)`} />
+              <polygon points="15,-11 18,-19 12,-13" fill="#db2777" transform={`rotate(${-pigTailSway * 0.4} 15 -11)`} />
+              {/* Eyes */}
+              <circle cx="9" cy="-4" r="1" fill="#0f172a" />
+              <circle cx="16" cy="-4" r="1" fill="#0f172a" />
+              {/* Snout twitch */}
+              <g transform={`translate(${pigSnoutX}, ${pigSnoutY})`}>
+                <ellipse cx="14" cy="-1" rx="4" ry="3" fill="#f472b6" stroke="#db2777" strokeWidth="1" />
+                <circle cx="13" cy="-1" r="0.6" fill="#0f172a" />
+                <circle cx="15" cy="-1" r="0.6" fill="#0f172a" />
+              </g>
+            </g>
+            {/* Feet */}
+            <rect x="-8" y="20" width="4" height="4" fill="#db2777" rx="1" />
+            <rect x="6" y="20" width="4" height="4" fill="#db2777" rx="1" />
+          </g>
+        )}
+      </g>
+    );
+  };
 
   return (
     <div style={{ width: '100%', height: '100%', display: 'flex', justifyContent: 'center', alignItems: 'center', position: 'relative' }}>
@@ -665,6 +846,8 @@ export const ChefCharacter: React.FC<ChefCharacterProps> = ({ params, showSkelet
             <text x="-45" y="22" fill="var(--neon-cyan)" fontSize="4.5" fontFamily="monospace" opacity="0.7">RECIPE: HOLOGRAPHIC_CAKE</text>
             <text x="-45" y="29" fill="var(--neon-cyan)" fontSize="4" fontFamily="monospace" opacity="0.5">ENGINE_TEMP: 38.5C</text>
           </g>
+          {/* Render active cute creature on the right counter */}
+          {renderCreature()}
         </g>
 
         {/* ================= SKELETON DEBUG OVERLAY ================= */}

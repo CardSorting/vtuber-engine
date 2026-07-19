@@ -1,0 +1,89 @@
+#!/bin/bash
+
+# Determine directory path
+DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
+
+stop_servers() {
+    echo -e "\033[1;31mStopping VTuber Engine servers and clearing ports...\033[0m"
+    # Kill any processes listening on ports 8000 and 5173
+    PIDS=$(lsof -t -i:8000 -i:5173 2>/dev/null)
+    if [ -n "$PIDS" ]; then
+        kill -9 $PIDS 2>/dev/null
+        echo -e "\033[1;32m✓ Ports 8000 and 5173 cleared successfully!\033[0m"
+    else
+        echo -e "\033[1;30mNo active processes found on ports 8000 or 5173.\033[0m"
+    fi
+}
+
+start_servers() {
+    echo -e "\033[1;35m====================================================\033[0m"
+    echo -e "\033[1;35m       STARTING GEMMA 4 ON-DEVICE VTUBER ENGINE     \033[0m"
+    echo -e "\033[1;35m====================================================\033[0m"
+    
+    # 1. Clear ports first
+    stop_servers
+    
+    # 2. Start backend
+    echo -e "\033[1;32m[1/3] Launching FastAPI Backend on http://localhost:8000...\033[0m"
+    python3.11 -m uvicorn main:app --app-dir "$DIR/backend" --port 8000 --reload > "$DIR/backend.log" 2>&1 &
+    BACKEND_PID=$!
+    
+    # Wait for backend to bind port
+    sleep 2
+    
+    # 3. Start frontend
+    echo -e "\033[1;36m[2/3] Launching Vite Frontend Dev Server...\033[0m"
+    npm run dev --prefix "$DIR/frontend" > /dev/null 2>&1 &
+    FRONTEND_PID=$!
+    
+    echo -e "\033[1;32m      ✓ Frontend running successfully.\033[0m"
+    
+    # 4. Load model into VRAM
+    echo -e "\033[1;33m[3/3] Loading GGUF Model into GPU unified memory...\033[0m"
+    python3.11 "/Users/bozoegg/.gemini/antigravity-ide/brain/6590d907-9999-4e14-8272-8541f537e9db/scratch/start_model.py"
+    
+    echo -e "\033[1;34m----------------------------------------------------\033[0m"
+    echo -e "\033[1;32m✓ Web Interface: \033[4;32mhttp://localhost:5173\033[0m"
+    echo -e "\033[1;34m✓ Backend Service: \033[4;34mhttp://localhost:8000\033[0m"
+    echo -e "\033[1;35m✓ OBS Overlay View: \033[4;35mhttp://localhost:5173/?mode=overlay\033[0m"
+    echo -e "\033[1;34m----------------------------------------------------\033[0m"
+}
+
+show_status() {
+    echo -e "\033[1;34m--- VTuber Engine Status ---\033[0m"
+    # Check ports
+    if lsof -i:8000 >/dev/null 2>&1; then
+        echo -e "FastAPI Backend (Port 8000): \033[1;32mRUNNING\033[0m"
+        # Check model status
+        curl -s http://localhost:8000/status | grep -E '"loaded"|"device"|"status"'
+    else
+        echo -e "FastAPI Backend (Port 8000): \033[1;31mSTOPPED\033[0m"
+    fi
+    
+    if lsof -i:5173 >/dev/null 2>&1; then
+        echo -e "Vite Frontend (Port 5173): \033[1;32mRUNNING\033[0m"
+    else
+        echo -e "Vite Frontend (Port 5173): \033[1;31mSTOPPED\033[0m"
+    fi
+}
+
+case "$1" in
+    start)
+        start_servers
+        ;;
+    stop)
+        stop_servers
+        ;;
+    restart)
+        stop_servers
+        sleep 1
+        start_servers
+        ;;
+    status)
+        show_status
+        ;;
+    *)
+        echo "Usage: ./chef {start|stop|restart|status}"
+        exit 1
+        ;;
+esac

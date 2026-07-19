@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { AnimationHarness } from '../harness/AnimationHarness';
 import type { RigParameters } from '../harness/AnimationHarness';
 import { ChefCharacter } from './chef/ChefCharacter';
+import type { Creature } from './chef/ChefCharacter';
 import { 
   Send, Settings, Activity, Brain, Radio, 
   Cpu, Sliders, RefreshCw, Terminal, Mic, MicOff, ExternalLink
@@ -195,6 +196,9 @@ export const Dashboard: React.FC = () => {
   // Character State updated at 60 FPS
   const [params, setParams] = useState<RigParameters>(harnessRef.current.getParameters());
 
+  // Creature companion state
+  const [activeCreature, setActiveCreature] = useState<Creature | null>(null);
+
   // App UI States
   const [chatInput, setChatInput] = useState('');
   const [chatLog, setChatLog] = useState<ChatMessage[]>([
@@ -275,19 +279,6 @@ export const Dashboard: React.FC = () => {
       setSelectedVoiceName(current => {
         if (current) return current;
         
-        // Match google english (case-insensitive)
-        const googleEnglish = allVoices.find(v => 
-          v.name.toLowerCase().includes('google') && 
-          v.lang.toLowerCase().startsWith('en')
-        );
-        if (googleEnglish) return googleEnglish.name;
-        
-        // Match any system English voice
-        const anyEnglish = allVoices.find(v => 
-          v.lang.toLowerCase().startsWith('en')
-        );
-        if (anyEnglish) return anyEnglish.name;
-        
         // Match google italiano (case-insensitive)
         const googleItalian = allVoices.find(v => 
           v.name.toLowerCase().includes('google') && 
@@ -302,6 +293,19 @@ export const Dashboard: React.FC = () => {
           v.name.toLowerCase().includes('italian')
         );
         if (anyItalian) return anyItalian.name;
+
+        // Match google english (case-insensitive)
+        const googleEnglish = allVoices.find(v => 
+          v.name.toLowerCase().includes('google') && 
+          v.lang.toLowerCase().startsWith('en')
+        );
+        if (googleEnglish) return googleEnglish.name;
+        
+        // Match any system English voice
+        const anyEnglish = allVoices.find(v => 
+          v.lang.toLowerCase().startsWith('en')
+        );
+        if (anyEnglish) return anyEnglish.name;
         
         // Fallback to default
         const defaultVoice = allVoices.find(v => v.default) || allVoices[0];
@@ -391,8 +395,19 @@ export const Dashboard: React.FC = () => {
     
     utterance.onerror = (e) => {
       activeUtteranceRef.current = null;
-      console.error("SpeechSynthesis error:", e);
       isSpeakingTtsRef.current = false;
+      
+      if (e.error === 'not-allowed') {
+        // Speech synthesis blocked by browser user-gesture policy. Clear queue.
+        ttsQueueRef.current = [];
+        harnessRef.current.isSpeaking = false;
+        sendRigEvent({ type: 'isSpeaking', value: false });
+        resetDaydreamTimer();
+        addSysLog("[SYS] TTS speech synthesis blocked. Click the page to enable audio!");
+        return;
+      }
+      
+      console.error("SpeechSynthesis error:", e);
       if (ttsQueueRef.current.length === 0) {
         harnessRef.current.isSpeaking = false;
         sendRigEvent({ type: 'isSpeaking', value: false });
@@ -855,6 +870,50 @@ export const Dashboard: React.FC = () => {
       if (daydreamTimerRef.current) clearTimeout(daydreamTimerRef.current);
       if (bubbleTimeoutRef.current) clearTimeout(bubbleTimeoutRef.current);
       cleanupMicrophone();
+    };
+  }, []);
+
+  // Randomized spawn loop for holographic creatures
+  useEffect(() => {
+    let creatureTimer: any = null;
+
+    const scheduleNextSpawn = () => {
+      // Spawn timer runs every 15 to 45 seconds randomly
+      const delay = 15000 + Math.random() * 30000;
+      creatureTimer = setTimeout(() => {
+        const types: ('cat' | 'duck' | 'dog' | 'pig')[] = ['cat', 'duck', 'dog', 'pig'];
+        const chosenType = types[Math.floor(Math.random() * types.length)];
+        
+        // Spawn right on the counter top at x=290, y=445
+        const newCreature: Creature = {
+          type: chosenType,
+          x: 290,
+          y: 445,
+          scale: chosenType === 'duck' ? 1.0 : chosenType === 'cat' ? 1.1 : chosenType === 'dog' ? 1.15 : 1.1
+        };
+        
+        setActiveCreature(newCreature);
+        sendRigEvent({ type: 'spawn_creature', creature: newCreature });
+        addSysLog(`[SYS] Holographic companion (${chosenType}) spawned on the cyber counter.`);
+
+        // Keep active for 6 to 12 seconds, then despawn
+        const activeDuration = 6000 + Math.random() * 6000;
+        creatureTimer = setTimeout(() => {
+          setActiveCreature(null);
+          sendRigEvent({ type: 'despawn_creature' });
+          addSysLog(`[SYS] Holographic companion (${chosenType}) dereferenced and faded out.`);
+          
+          // Schedule the next companion spawn
+          scheduleNextSpawn();
+        }, activeDuration);
+
+      }, delay);
+    };
+
+    scheduleNextSpawn();
+
+    return () => {
+      if (creatureTimer) clearTimeout(creatureTimer);
     };
   }, []);
 
@@ -1590,7 +1649,7 @@ export const Dashboard: React.FC = () => {
           </div>
 
           <div className="vtuber-display">
-            <ChefCharacter params={params} showSkeleton={showSkeleton} />
+            <ChefCharacter params={params} showSkeleton={showSkeleton} activeCreature={activeCreature} />
 
             {/* Particles */}
             {particles.map(p => (

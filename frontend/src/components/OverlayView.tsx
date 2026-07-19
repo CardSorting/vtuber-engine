@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { AnimationHarness } from '../harness/AnimationHarness';
 import type { RigParameters } from '../harness/AnimationHarness';
 import { ChefCharacter } from './chef/ChefCharacter';
+import type { Creature } from './chef/ChefCharacter';
 import { Monitor, Sliders } from 'lucide-react';
 
 export const OverlayView: React.FC = () => {
@@ -16,6 +17,7 @@ export const OverlayView: React.FC = () => {
   const [showControls, setShowControls] = useState<boolean>(true);
   const [latestThought, setLatestThought] = useState<string>('');
   const [isSpeaking, setIsSpeaking] = useState<boolean>(false);
+  const [activeCreature, setActiveCreature] = useState<Creature | null>(null);
 
   // Get background color based on type
   const getBgColor = () => {
@@ -59,10 +61,17 @@ export const OverlayView: React.FC = () => {
             case 'action':
               harness.triggerAction(event.action);
               break;
+            case 'spawn_creature':
+              setActiveCreature(event.creature);
+              break;
+            case 'despawn_creature':
+              setActiveCreature(null);
+              break;
             case 'reset':
               harness.reset();
               setLatestThought('');
               setIsSpeaking(false);
+              setActiveCreature(null);
               break;
           }
         } catch (err) {
@@ -203,7 +212,7 @@ export const OverlayView: React.FC = () => {
           position: 'relative'
         }}
       >
-        <ChefCharacter params={params} />
+        <ChefCharacter params={params} activeCreature={activeCreature} />
 
         {/* Floating Thought Bubble (Sync Overlay) */}
         {latestThought && (
