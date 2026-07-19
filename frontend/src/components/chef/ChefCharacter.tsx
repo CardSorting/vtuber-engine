@@ -62,9 +62,15 @@ export const ChefCharacter: React.FC<ChefCharacterProps> = ({ params, showSkelet
 
   const mouthBaseY = 320;
   
-  const mLeftX = 180 + faceX + headX;
-  const mRightX = 220 + faceX + headX;
+  // Dynamic mouth width based on mouthForm: stretch wide on smile/spread vowels, narrow on rounded vowels (o, u)
+  const baseHalfWidth = 20;
+  const mouthWidthModifier = mouthForm >= 0 ? mouthForm * 4 : mouthForm * 8;
+  const currentHalfWidth = baseHalfWidth + mouthWidthModifier;
+
+  const mLeftX = 200 + faceX + headX - currentHalfWidth;
+  const mRightX = 200 + faceX + headX + currentHalfWidth;
   const mCenterY = mouthBaseY + faceY + headY;
+  const mControlX = 200 + faceX + headX; // Dynamic center for parallax correctness
   
   const mouthSmile = mouthForm * 8;
   const mouthH = mouthOpen * 25;
@@ -72,8 +78,8 @@ export const ChefCharacter: React.FC<ChefCharacterProps> = ({ params, showSkelet
   const mSmileY = mCenterY + mouthSmile;
   const mOpenY = mSmileY + mouthH;
   
-  // Outer mouth contour path
-  const mouthPath = `M ${mLeftX} ${mCenterY} Q 200 ${mSmileY} ${mRightX} ${mCenterY} Q 200 ${mOpenY} ${mLeftX} ${mCenterY}`;
+  // Outer mouth contour path with dynamic X-control points for correct parallax sways
+  const mouthPath = `M ${mLeftX} ${mCenterY} Q ${mControlX} ${mSmileY} ${mRightX} ${mCenterY} Q ${mControlX} ${mOpenY} ${mLeftX} ${mCenterY}`;
 
   // Blinking scaling (eyelids) - gaze height modifies squint
   const eyeLScaleY = params.eyeLOpen * Math.max(0.0, Math.min(1.2, 1.0 + params.eyeBallY * 0.12));
@@ -721,9 +727,9 @@ export const ChefCharacter: React.FC<ChefCharacterProps> = ({ params, showSkelet
             {/* Mouth with Masked Clipping Group */}
             <g>
               <g clipPath="url(#chefMouthClip)">
-                <rect x={140} y={280} width={120} height={100} fill="#4c0519" />
+                <rect x={mControlX - 60} y={280 + faceY + headY} width={120} height={100} fill="#4c0519" />
                 <rect x={mLeftX - 10} y={mCenterY - 1} width={mRightX - mLeftX + 20} height={8 * (1.0 - mouthOpen * 0.3)} fill="#ffffff" rx="1.5" />
-                <ellipse cx="200" cy={mOpenY + 4} rx={13 + mouthOpen * 3} ry={10 + mouthOpen * 4} fill="var(--neon-pink)" />
+                <ellipse cx={mControlX} cy={mOpenY + 4} rx={13 + mouthOpen * 3} ry={10 + mouthOpen * 4} fill="var(--neon-pink)" />
               </g>
               <path d={mouthPath} fill="none" stroke="#1e293b" strokeWidth="2.5" strokeLinejoin="round" />
             </g>

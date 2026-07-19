@@ -15,3 +15,12 @@ WebSocket client connected.
 Triggering model load...
 WebSocket client disconnected.
 INFO:     127.0.0.1:49345 - "GET /status HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49376 - "WebSocket /ws" [accepted]
+INFO:     connection open
+WebSocket client connected.
+Triggering model load...
+Received prompt (mode=mock): Genera il prossimo monologo di Gemma. Parla del tuo mondo o di ricette magiche.
+WebSocket client disconnected.
+INFO:     127.0.0.1:49475 - "GET /status HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49481 - "GET /status HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49488 - "GET /status HTTP/1.1" 200 OK

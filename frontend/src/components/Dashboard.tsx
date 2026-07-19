@@ -153,6 +153,9 @@ export const Dashboard: React.FC = () => {
   const ttsBufferRef = useRef<string>('');
   const isSpeakingTtsRef = useRef<boolean>(false);
   const activeUtteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
+  const fallbackSchedulerTimerRef = useRef<any>(null);
+  const nativeBoundariesFiredRef = useRef<boolean>(false);
+  const speechStartTimeRef = useRef<number>(0);
 
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
   const [enableTTS, setEnableTTS] = useState(true);
@@ -347,26 +350,72 @@ export const Dashboard: React.FC = () => {
       const selected = allVoices.find(v => v.name === selectedVoiceNameRef.current);
       if (selected) utterance.voice = selected;
     }
+
+    // Build fallback word timeline based on average speaking durations
+    const words = sentence.split(/\s+/).filter(w => w.length > 0);
+    let cumulativeTime = 0;
+    const wordTimeline = words.map(w => {
+      const cleaned = w.replace(/[^a-zA-Z]/g, '');
+      const duration = (cleaned.length * 68) / ttsRateRef.current;
+      const startTime = cumulativeTime;
+      cumulativeTime += duration + 45;
+      return { word: cleaned, startTime, duration };
+    });
+
+    const cleanScheduler = () => {
+      if (fallbackSchedulerTimerRef.current) {
+        clearInterval(fallbackSchedulerTimerRef.current);
+        fallbackSchedulerTimerRef.current = null;
+      }
+    };
     
     utterance.onstart = () => {
       sendRigEvent({ type: 'isSpeaking', value: true });
+      nativeBoundariesFiredRef.current = false;
+      speechStartTimeRef.current = performance.now();
+      
+      cleanScheduler();
+      
+      let nextWordIndex = 0;
+      fallbackSchedulerTimerRef.current = setInterval(() => {
+        if (nativeBoundariesFiredRef.current) {
+          cleanScheduler();
+          return;
+        }
+
+        const elapsed = performance.now() - speechStartTimeRef.current;
+        while (nextWordIndex < wordTimeline.length && elapsed >= wordTimeline[nextWordIndex].startTime) {
+          const { word } = wordTimeline[nextWordIndex];
+          if (word) {
+            harnessRef.current.speakWord(word, ttsRateRef.current);
+            sendRigEvent({ type: 'speak', word: word, rate: ttsRateRef.current });
+          }
+          nextWordIndex++;
+        }
+
+        if (nextWordIndex >= wordTimeline.length) {
+          cleanScheduler();
+        }
+      }, 20);
     };
 
     utterance.onboundary = (event) => {
       if (event.name === 'word' && typeof event.charIndex === 'number') {
+        nativeBoundariesFiredRef.current = true;
+        cleanScheduler();
+        
         const remainingText = sentence.slice(event.charIndex);
         const match = remainingText.match(/^[a-zA-Z]+/);
         const currentWord = match ? match[0] : '';
         if (currentWord) {
-          const vowelMatch = currentWord.match(/[aeiouy]/i);
-          const phoneme = vowelMatch ? vowelMatch[0] : currentWord[0];
-          harnessRef.current.speakPhoneme(phoneme);
-          sendRigEvent({ type: 'speak', phoneme: phoneme });
+          harnessRef.current.speakWord(currentWord, ttsRateRef.current);
+          sendRigEvent({ type: 'speak', word: currentWord, rate: ttsRateRef.current });
         }
       }
     };
     
     utterance.onend = () => {
+      cleanScheduler();
       activeUtteranceRef.current = null;
       isSpeakingTtsRef.current = false;
       if (ttsQueueRef.current.length === 0) {
@@ -394,6 +443,7 @@ export const Dashboard: React.FC = () => {
     };
     
     utterance.onerror = (e) => {
+      cleanScheduler();
       activeUtteranceRef.current = null;
       isSpeakingTtsRef.current = false;
       
@@ -870,6 +920,7 @@ export const Dashboard: React.FC = () => {
       if (daydreamTimerRef.current) clearTimeout(daydreamTimerRef.current);
       if (bubbleTimeoutRef.current) clearTimeout(bubbleTimeoutRef.current);
       cleanupMicrophone();
+      if (fallbackSchedulerTimerRef.current) clearInterval(fallbackSchedulerTimerRef.current);
     };
   }, []);
 

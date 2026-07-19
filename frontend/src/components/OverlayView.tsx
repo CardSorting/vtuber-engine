@@ -39,7 +39,11 @@ export const OverlayView: React.FC = () => {
           const harness = harnessRef.current;
           switch (event.type) {
             case 'speak':
-              harness.speakPhoneme(event.phoneme);
+              if (event.word) {
+                harness.speakWord(event.word, event.rate || 1.0);
+              } else {
+                harness.speakPhoneme(event.phoneme);
+              }
               break;
             case 'text':
               setLatestThought(event.content);

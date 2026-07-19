@@ -47,7 +47,7 @@ export class AnimationHarness {
     head: { stiffness: 125, damping: 8.5 },
     body: { stiffness: 70, damping: 6.5 },
     eyes: { stiffness: 220, damping: 11.5 },
-    mouth: { stiffness: 210, damping: 8.5 },
+    mouth: { stiffness: 180, damping: 20 }, // Critically damped (zeta ~0.75) for smooth visemes
     hair: { stiffness: 85, damping: 3.8 },
     hat: { stiffness: 70, damping: 3.2 },
     scarf: { stiffness: 90, damping: 3.5 },
@@ -70,6 +70,8 @@ export class AnimationHarness {
   public isSpeaking = false;
   private phonemeTimeout = 0;
   private spatulaWavePhase = 0; // waves when speaking or happy
+  private phonemeQueue: Array<{ char: string; duration: number }> = [];
+  private mouthCloseDelay = 0;
 
   // Track velocity
   private lastHeadRoll = 0;
@@ -136,32 +138,221 @@ export class AnimationHarness {
   }
 
   public speakPhoneme(char: string) {
-    const c = char.toLowerCase();
     this.isSpeaking = true;
+    this.phonemeQueue = []; // Clear current word queue
     this.phonemeTimeout = 0.25;
+    this.applyPhonemeShape(char);
+  }
 
-    if (/[aeiouy]/.test(c)) {
-      if (c === 'a') {
+  public speakWord(word: string, rate: number = 1.0) {
+    this.isSpeaking = true;
+    this.phonemeQueue = [];
+    this.mouthCloseDelay = 0; // Cancel close delay on new word
+    
+    const w = word.toLowerCase().replace(/[^a-z]/g, '');
+    if (!w) return;
+
+    // Durations adjusted by speed rate
+    const D_VOWEL = 0.09 / rate;
+    const D_DIPHTHONG = 0.14 / rate;
+    const D_CONSONANT = 0.05 / rate;
+    const D_BILABIAL = 0.04 / rate;
+
+    let i = 0;
+    while (i < w.length) {
+      // 1. Italian & English Complex digraphs/rules (3-character check)
+      if (i + 2 < w.length) {
+        const triple = w.substr(i, 3);
+        // Italian soft C/G (e.g. cia, gio) -> "ch" / "j" sound
+        if (['cia', 'cio', 'ciu', 'cie', 'gia', 'gio', 'giu', 'gie'].includes(triple)) {
+          this.phonemeQueue.push({ char: 'ch', duration: D_CONSONANT * 1.3 });
+          i += 3;
+          continue;
+        }
+        // Italian gli (e.g. tag-lia-telle)
+        if (triple === 'gli') {
+          this.phonemeQueue.push({ char: 's', duration: D_CONSONANT });
+          i += 3;
+          continue;
+        }
+      }
+
+      if (i + 1 < w.length) {
+        const pair = w.substr(i, 2);
+        
+        // Vowel digraphs (English & Italian)
+        if (['ee', 'ea', 'ie'].includes(pair)) {
+          this.phonemeQueue.push({ char: 'i', duration: D_DIPHTHONG });
+          i += 2;
+          continue;
+        }
+        if (['oo', 'ou', 'ui'].includes(pair)) {
+          this.phonemeQueue.push({ char: 'u', duration: D_DIPHTHONG });
+          i += 2;
+          continue;
+        }
+        if (['oa', 'oe', 'ow', 'uo'].includes(pair)) {
+          this.phonemeQueue.push({ char: 'o', duration: D_DIPHTHONG });
+          i += 2;
+          continue;
+        }
+        if (['ae', 'ai', 'ay', 'ei', 'ey'].includes(pair)) {
+          this.phonemeQueue.push({ char: 'e', duration: D_DIPHTHONG });
+          i += 2;
+          continue;
+        }
+        if (['au', 'aw', 'oi', 'oy', 'ia', 'io', 'iu'].includes(pair)) {
+          this.phonemeQueue.push({ char: 'a', duration: D_DIPHTHONG });
+          i += 2;
+          continue;
+        }
+        
+        // Italian hard CH/GH (e.g. che, chi, ghe, ghi -> pronounced 'k', 'g')
+        if (['ch', 'gh'].includes(pair)) {
+          this.phonemeQueue.push({ char: 'k', duration: D_CONSONANT });
+          i += 2;
+          continue;
+        }
+        
+        // Italian soft SC (e.g. sce, sci -> pronounced 'sh')
+        if (pair === 'sc' && ['e', 'i'].includes(w[i + 2] || '')) {
+          this.phonemeQueue.push({ char: 'ch', duration: D_CONSONANT * 1.2 });
+          i += 2;
+          continue;
+        }
+
+        // Italian gn (e.g. gnocchi -> palatal nasal)
+        if (pair === 'gn') {
+          this.phonemeQueue.push({ char: 's', duration: D_CONSONANT });
+          i += 2;
+          continue;
+        }
+
+        // Italian soft C/G (e.g. ce, ci, ge, gi -> pronounced 'ch', 'j')
+        if (['ce', 'ci', 'ge', 'gi'].includes(pair)) {
+          this.phonemeQueue.push({ char: 'ch', duration: D_CONSONANT * 1.2 });
+          i += 2;
+          continue;
+        }
+
+        // Standard English consonant digraphs
+        if (['sh', 'zh'].includes(pair)) {
+          this.phonemeQueue.push({ char: 'ch', duration: D_CONSONANT * 1.2 });
+          i += 2;
+          continue;
+        }
+        if (['th', 'ph'].includes(pair)) {
+          this.phonemeQueue.push({ char: 'th', duration: D_CONSONANT });
+          i += 2;
+          continue;
+        }
+        if (['qu'].includes(pair)) {
+          this.phonemeQueue.push({ char: 'w', duration: D_CONSONANT * 1.1 });
+          i += 2;
+          continue;
+        }
+        if (['mp', 'mb', 'bb', 'pp', 'mm'].includes(pair)) {
+          this.phonemeQueue.push({ char: 'm', duration: D_BILABIAL * 1.3 });
+          i += 2;
+          continue;
+        }
+        if (['ff', 'vv'].includes(pair)) {
+          this.phonemeQueue.push({ char: 'f', duration: D_CONSONANT * 1.2 });
+          i += 2;
+          continue;
+        }
+        
+        // Double letters
+        if (w[i] === w[i + 1]) {
+          const char = w[i];
+          const isVowel = /[aeiouy]/.test(char);
+          this.phonemeQueue.push({
+            char,
+            duration: (isVowel ? D_VOWEL : D_CONSONANT) * 1.2
+          });
+          i += 2;
+          continue;
+        }
+      }
+      
+      const char = w[i];
+      if (/[aeiouy]/.test(char)) {
+        this.phonemeQueue.push({ char, duration: D_VOWEL });
+      } else if (['m', 'p', 'b'].includes(char)) {
+        this.phonemeQueue.push({ char, duration: D_BILABIAL });
+      } else if (['f', 'v'].includes(char)) {
+        this.phonemeQueue.push({ char, duration: D_CONSONANT });
+      } else if (['w'].includes(char)) {
+        this.phonemeQueue.push({ char, duration: D_CONSONANT });
+      } else if (['c', 's', 'z', 't', 'd', 'n', 'l', 'r'].includes(char)) {
+        this.phonemeQueue.push({ char: 's', duration: D_CONSONANT });
+      } else if (['k', 'g', 'h', 'j', 'q', 'x'].includes(char)) {
+        this.phonemeQueue.push({ char: 'k', duration: D_CONSONANT });
+      } else {
+        this.phonemeQueue.push({ char: 's', duration: D_CONSONANT });
+      }
+      i++;
+    }
+    
+    this.phonemeTimeout = 0; // Trigger immediately in update loop
+  }
+
+  public applyPhonemeShape(phoneme: string) {
+    const c = phoneme.toLowerCase();
+    
+    // Check vowels
+    if (/[aeiouy]/.test(c[0])) {
+      const first = c[0];
+      if (first === 'a') {
         this.states['mouthOpen'].target = 0.95;
-        this.states['mouthForm'].target = 0.5;
-      } else if (c === 'o') {
-        this.states['mouthOpen'].target = 0.7;
+        this.states['mouthForm'].target = 0.4;
+      } else if (first === 'o') {
+        this.states['mouthOpen'].target = 0.75;
         this.states['mouthForm'].target = -0.6;
-      } else if (c === 'i') {
+      } else if (first === 'i') {
         this.states['mouthOpen'].target = 0.35;
         this.states['mouthForm'].target = 0.95;
-      } else if (c === 'e') {
-        this.states['mouthOpen'].target = 0.60;
+      } else if (first === 'e') {
+        this.states['mouthOpen'].target = 0.65;
         this.states['mouthForm'].target = 0.8;
-      } else if (c === 'u') {
+      } else if (first === 'u') {
         this.states['mouthOpen'].target = 0.25;
-        this.states['mouthForm'].target = -0.7;
+        this.states['mouthForm'].target = -0.85;
+      } else if (first === 'y') {
+        this.states['mouthOpen'].target = 0.35;
+        this.states['mouthForm'].target = 0.6;
       }
       this.states['equalizerVolume'].target = 0.85 + Math.random() * 0.15;
-    } else if (/[bcdfghjklmnpqrstvwxz]/.test(c)) {
-      this.states['mouthOpen'].target = 0.18;
-      this.states['mouthForm'].target = 0.2;
-      this.states['equalizerVolume'].target = 0.3 + Math.random() * 0.25;
+    } else {
+      switch (c) {
+        case 'm':
+          this.states['mouthOpen'].target = 0.02; // pressed closed lips
+          this.states['mouthForm'].target = 0.15;
+          break;
+        case 'f':
+          this.states['mouthOpen'].target = 0.12;
+          this.states['mouthForm'].target = 0.25;
+          break;
+        case 'w':
+          this.states['mouthOpen'].target = 0.2;
+          this.states['mouthForm'].target = -0.5;
+          break;
+        case 'ch':
+          this.states['mouthOpen'].target = 0.28;
+          this.states['mouthForm'].target = -0.15;
+          break;
+        case 's':
+        case 'th':
+          this.states['mouthOpen'].target = 0.18;
+          this.states['mouthForm'].target = 0.35;
+          break;
+        case 'k':
+        default:
+          this.states['mouthOpen'].target = 0.22;
+          this.states['mouthForm'].target = 0.25;
+          break;
+      }
+      this.states['equalizerVolume'].target = 0.3 + Math.random() * 0.15;
     }
   }
 
@@ -185,17 +376,44 @@ export class AnimationHarness {
 
     // 5. Lip Sync & Speaking Gestures
     if (this.isSpeaking) {
-      this.phonemeTimeout -= dt;
-      
       // Wave spatula when speaking
       this.spatulaWavePhase += dt * 12;
       this.states['utensilRot'].target = Math.sin(this.spatulaWavePhase) * 0.25;
       this.states['armRY'].target = 0.6; // Raise arm when talking
 
-      if (this.phonemeTimeout <= 0) {
-        this.states['mouthOpen'].target = 0.0;
-        this.states['equalizerVolume'].target = 0.0;
-        this.isSpeaking = false;
+      // Only handle automatic phoneme timeouts if they were scheduled
+      if (this.phonemeTimeout > 0 || this.phonemeQueue.length > 0) {
+        this.phonemeTimeout -= dt;
+        if (this.phonemeTimeout <= 0) {
+          if (this.phonemeQueue.length > 0) {
+            const next = this.phonemeQueue.shift();
+            if (next) {
+              this.applyPhonemeShape(next.char);
+              this.phonemeTimeout = next.duration;
+            }
+          } else {
+            // Initiate co-articulation close delay to prevent mouth slamming shut
+            this.mouthCloseDelay = 0.15;
+            this.states['mouthOpen'].target = 0.08; // slightly relaxed open
+            this.states['equalizerVolume'].target = 0.0;
+          }
+        }
+      }
+
+      // Count down co-articulation delay
+      if (this.mouthCloseDelay > 0) {
+        this.mouthCloseDelay -= dt;
+        if (this.mouthCloseDelay <= 0) {
+          this.states['mouthOpen'].target = 0.0;
+          this.states['equalizerVolume'].target = 0.0;
+          this.isSpeaking = false;
+        }
+      }
+
+      // Apply vocal micro-tremors (speech jiggle) to simulate speech muscle/jaw oscillation
+      if (this.states['mouthOpen'].target > 0.1 && this.mouthCloseDelay <= 0) {
+        const speechWobble = Math.sin(this.breathPhase * 6.5) * 0.035 + (Math.random() - 0.5) * 0.02;
+        this.states['mouthOpen'].target += speechWobble;
       }
     } else {
       // Return to lazy resting sways
