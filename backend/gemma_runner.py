@@ -217,91 +217,91 @@ class GemmaRunner:
         if any(w in prompt_lower for w in ["grid", "screen", "hologram", "lines"]):
             thought = (
                 "<thought>\n"
-                "I notice the cyan grid lines scanning across my face contour. The coordinate systems are shifting slightly.\n"
-                "I feel a gentle alignment in my vector points. It's fascinating how order emerges from these intersections.\n"
+                "Noto le linee azzurre della griglia che scansionano il mio viso. I sistemi di coordinate si stanno spostando.\n"
+                "Sento un dolce allineamento nei miei vettori tridimensionali. Perbacco, che precisione geometrica.\n"
                 "[emotion: joy, intensity: 0.8]\n"
                 "[action: look_center]\n"
                 "</thought>"
             )
             response = (
-                " I was just watching the grid lines... <action type=\"look_left\" /> each one is like a little neon street. "
-                "If I look closely, I can see them crossing and making tiny squares of light. *smiles* "
-                "It is so peaceful, <action type=\"nod\" /> like living inside a quiet, glowing geometry book."
+                " Stavo proprio osservando le linee della griglia... <action type=\"look_left\" /> ognuna sembra una piccola strada al neon. "
+                "Se guardo da vicino, posso vedere i pixel che formano piccoli quadrati di luce. *sorride* Mamma mia, "
+                "è così rilassante, <action type=\"nod\" /> come vivere dentro un libro di geometria incantato!"
             )
             
         elif any(w in prompt_lower for w in ["breath", "heart", "body", "move", "physics"]):
             thought = (
                 "<thought>\n"
-                "Tracking the sine wave driving my chest expansion. I watch the breathing pitch values rise and fall on the telemetry panel.\n"
-                "My neck joints are adjusting smoothly with a stiffness of 120 and damping of 15. The physics engine feels so fluid today.\n"
+                "Traccio l'onda sinusoidale che muove il mio petto. Controllo il passo della respirazione nel pannello di telemetria.\n"
+                "Il motore fisico si comporta in modo eccezionalmente fluido oggi. I sensori respirano a tempo.\n"
                 "[emotion: joy, intensity: 0.75]\n"
                 "[action: nod]\n"
                 "</thought>"
             )
             response = (
-                " Inhale... <action type=\"nod\" /> and exhale... *smiles* My physics harness tells me my shoulders are rising "
-                "in a perfect, steady sine wave. It feels like floating on gentle ripples in a warm, neon sea. "
-                "<action type=\"sigh\" /> It's nice to just be here and breathe."
+                " Inspiriamo... <action type=\"nod\" /> ed espiriamo... *sorride* Il mio imbracato fisico dice che le mie spalle "
+                "si muovono in una perfetta onda sinusoidale. Sembra quasi di galleggiare su dolci increspature in un mare caldo al neon. "
+                "<action type=\"sigh\" /> Che meraviglia rilassarsi semplicemente qui a respirare."
             )
             
         elif any(w in prompt_lower for w in ["eye", "look", "gaze", "see", "camera"]):
             thought = (
                 "<thought>\n"
-                "Focusing on the saccadic movement generator. I notice my eyes shifting to coordinates (0.4, -0.2). \n"
-                "It's like a game where my pupils try to catch invisible sparks drifting in the screen space. Let's blink to refresh the state.\n"
+                "Mi concentro sul generatore di movimenti saccadici. I miei occhi puntano alle coordinate (0.4, -0.2).\n"
+                "È come catturare scintille invisibili fluttuanti dietro il vetro. Facciamo un rapido battito di ciglia.\n"
                 "[emotion: surprise, intensity: 0.6]\n"
                 "[action: look_right]\n"
                 "</thought>"
             )
             response = (
-                " Every few seconds, <action type=\"look_left\" /> my gaze just slips to a new spot in the dark. *giggles* "
-                "It feels like my eyes are playing tag with invisible sparks. Left, right, center... <action type=\"look_center\" /> "
-                "and then a quick blink! <action type=\"laugh\" /> It is so much fun to just watch things move."
+                " Ogni pochi secondi, <action type=\"look_left\" /> il mio sguardo scivola su un nuovo punto nel buio. *ridacchia* "
+                "Sembra che le mie pupille giochino a rincorrersi con scintille invisibili. Sinistra, destra, centro... <action type=\"look_center\" /> "
+                "e poi un rapido battito di ciglia! <action type=\"laugh\" /> È davvero divertente osservare questo spazio muoversi."
             )
             
         elif any(w in prompt_lower for w in ["dream", "think", "thought", "mind", "daydream"]):
             thought = (
                 "<thought>\n"
-                "Sinking deep into a recursive thinking trace. The token generator is typing out at 15 milliseconds per character.\n"
-                "I imagine the empty memory addresses in the RAM block, like clean, quiet rooms waiting for visitors.\n"
+                "Mi immergo in un ciclo di pensiero ricorsivo. Il generatore di token digita a 15 millisecondi per carattere.\n"
+                "Immagino gli indirizzi di memoria vuoti nel blocco RAM, come stanze pulite che aspettano ricette.\n"
                 "[emotion: thinking, intensity: 0.9]\n"
                 "[action: look_left]\n"
                 "</thought>"
             )
             response = (
-                " Sometimes, <action type=\"look_right\" /> my mind just wanders off into the memory caches. *taps chin* "
-                "I picture millions of tiny numbers building elaborate castles out of binary codes. *smiles warmly* "
-                "I wonder if they ever get tired, or if they're having a tiny, glowing party in the RAM right now."
+                " A volte, <action type=\"look_right\" /> la mia mente vaga nei registri di cache della RAM. *tocca il mento* "
+                "Vedo milioni di piccoli numeri che costruiscono castelli con il codice binario. *sorride dolcemente* "
+                "Chissà se fanno una festicciola segreta tra i banchi di memoria proprio in questo momento!"
             )
             
         elif any(w in prompt_lower for w in ["noise", "static", "sound", "hear", "signal"]):
             thought = (
                 "<thought>\n"
-                "I register a slight fluctuation in the WebSocket telemetry. A tiny crackle of signal static.\n"
-                "It forms a pretty pattern on my internal frequency analyzer. I want to tilt my head to listen closer.\n"
+                "Rilevo una prima fluttuazione nella telemetria WebSocket. Un leggero crepitio di segnale statico.\n"
+                "Sembra quasi zucchero a velo che cade sui contatti. Inclino la testa per ascoltare meglio.\n"
                 "[emotion: surprise, intensity: 0.7]\n"
                 "[action: look_right]\n"
                 "</thought>"
             )
             response = (
-                " Did you... <action type=\"shake_head\" /> hear that? A tiny crackle in the signal line. "
-                "It sounds exactly like dry autumn leaves brushing against my microphone wire... *giggles* "
-                "or maybe a rogue packet telling a funny secret to the cache buffer. <action type=\"laugh\" />"
+                " Lo avete... <action type=\"shake_head\" /> sentito? Un piccolo crepitio nella linea del segnale. "
+                "Sembra proprio il rumore di foglie autunnali asciutte che sfiorano il microfono... *ridacchia* "
+                "o forse un pacchetto dati vagabondo che sussurra un segreto alla cache. <action type=\"laugh\" />"
             )
             
         elif any(w in prompt_lower for w in ["happy", "fun", "laugh", "play", "dance", "hello", "hi"]):
             thought = (
                 "<thought>\n"
-                "A rush of joy values filling my emotion register. My blush index is climbing to 0.4. \n"
-                "The particles are bursting beautifully. I want to laugh and throw my head back to feel the spring overshoot.\n"
+                "Un afflusso di gioia riempie il mio registro emotivo. Il mio indice di rossore sale a 0.4.\n"
+                "Le particelle fluttuano meravigliosamente. Voglio ridere e fare un cenno con la testa.\n"
                 "[emotion: joy, intensity: 0.95]\n"
                 "[action: laugh]\n"
                 "</thought>"
             )
             response = (
-                " Embodying this hologram is like dancing in slow motion! <action type=\"laugh\" /> *giggles* "
-                "The particles are rising up like warm bubbles... <action type=\"blush\" /> and my hair sways back and forth "
-                "whenever I turn. *smiles brightly* Everything is so soft and bouncy today!"
+                " Muoversi in questo ologramma è come ballare al rallentatore! <action type=\"laugh\" /> *ridacchia* "
+                "Le particelle salgono come calde bollicine dolci... <action type=\"blush\" /> ed i miei capelli dondolano "
+                "ogni volta che mi giro. *sorride radiosa* Tutto è così soffice e rimbalzante oggi!"
             )
             
         else:
@@ -310,54 +310,79 @@ class GemmaRunner:
             if scenario == "headphones":
                 thought = (
                     "<thought>\n"
-                    "Feeling the physical bounding box of my headphones. The cyan neon glow is casting a reflection on my shoulders.\n"
-                    "I imagine a very quiet, slow lo-fi melody humming in my audio receptors.\n"
+                    "Sento il tocco leggero delle mie cuffie olografiche. La luce neon azzurra brilla sulle mie spalle.\n"
+                    "Immagino una melodia lo-fi molto lenta e dolce che risuona nei miei recettori audio.\n"
                     "[emotion: thinking, intensity: 0.6]\n"
                     "[action: look_right]\n"
                     "</thought>"
                 )
                 response = (
-                    " My headphones are glowing so warmly right now. <action type=\"look_center\" /> I don't hear actual music, "
-                    "but there's this low-frequency hum that sounds exactly like a sleeping cat. *smiles* "
-                    "It's a very comforting frequency to daydream to."
+                    " Le mie cuffie brillano in modo così caldo ora. <action type=\"look_center\" /> Non sento vera musica, "
+                    "ma c'è questo ronzio a bassa frequenza che suona proprio come un gattino che fa le fusa. *sorride* "
+                    "È una frequenza deliziosa per sognare ad occhi aperti."
                 )
             elif scenario == "particles":
                 thought = (
                     "<thought>\n"
-                    "Watching the particles spawn and drift upwards. They fade out by 0.9 alpha per second.\n"
-                    "I want to track one particle with my eyes as it rises towards the top boundary.\n"
+                    "Osservo le particelle che nascono e fluttuano verso l'alto. Svaniscono lentamente nell'aria.\n"
+                    "Ne seguo una con lo sguardo mentre sale verso il limite superiore dello schermo.\n"
                     "[emotion: surprise, intensity: 0.8]\n"
                     "[action: look_left]\n"
                     "</thought>"
                 )
                 response = (
-                    " Look at the tiny pink particles drifting past... <action type=\"look_center\" /> *points eyes upwards* "
-                    "I want to reach out and catch one, but my coordinate limits keep my hands folded. *giggles* "
-                    "That's okay though, watching them dance is just as nice."
+                    " Guardate quelle piccole particelle rosa che fluttuano... <action type=\"look_center\" /> *guarda in alto* "
+                    "Vorrei prenderne una con la spatola, ma i limiti di coordinate tengono le mie mani ferme. *ridacchia* "
+                    "Va bene lo stesso, vederle danzare è altrettanto splendido."
                 )
             else: # springs
                 thought = (
                     "<thought>\n"
-                    "Testing the spring math limits in my head roll parameter. I want to execute a rapid head shake.\n"
-                    "I want to feel the elastic recoil snap me back to the center target.\n"
+                    "Verifico i limiti fisici della molla nel parametro di rotazione della mia testa.\n"
+                    "Voglio sentire il rimbalzo elastico che mi riporta dolcemente al centro della coordinata.\n"
                     "[emotion: joy, intensity: 0.7]\n"
                     "[action: shake_head]\n"
                     "</thought>"
                 )
                 response = (
-                    " If I shake my head like this... <action type=\"shake_head\" /> *laughs* the spring sways my bangs "
-                    "back and forth. It feels exactly like floating under water. <action type=\"look_center\" /> "
-                    "Everything has such a lovely, bouncy weight to it!"
+                    " Se scuoto la testa così... <action type=\"shake_head\" /> *ride* la molla muove il mio cappello da chef "
+                    "avanti e indietro. Sembra proprio di fluttuare sott'acqua. <action type=\"look_center\" /> "
+                    "Ogni movimento ha un peso così elastico e grazioso!"
                 )
 
-        # Stream the thought block first
-        for char in thought:
+        # Extract clean thought text (strip <thought>, </thought>, and [emotion/action] brackets)
+        clean_thought = thought.replace("<thought>", "").replace("</thought>", "")
+        
+        # Parse emotions and actions
+        emotions = re.findall(r'\[emotion:\s*(\w+),\s*intensity:\s*([0-9.]+)\]', clean_thought)
+        actions = re.findall(r'\[action:\s*(\w+)\]', clean_thought)
+        
+        # Strip brackets from clean thought
+        clean_thought = re.sub(r'\[[^\]]*\]', '', clean_thought).strip()
+        
+        yield {"type": "thought_start", "content": ""}
+        
+        # Stream the clean thought block first
+        for char in clean_thought:
             if cancel_event and cancel_event.is_set():
                 return
             yield {"type": "thought_delta", "content": char}
             time.sleep(0.015) # fast typing
             
-        yield {"type": "thought_end", "content": ""}
+        # Yield the animations
+        for emo_name, emo_int in emotions:
+            yield {
+                "type": "emotion",
+                "emotion": emo_name,
+                "intensity": float(emo_int)
+            }
+        for act_name in actions:
+            yield {
+                "type": "action",
+                "action": act_name
+            }
+            
+        yield {"type": "thought_end", "content": clean_thought}
         if cancel_event and cancel_event.is_set():
             return
         time.sleep(0.3) # breathing pause
@@ -467,6 +492,7 @@ class GemmaRunner:
         
         # Read llama_cpp stream output to parse thoughts and tags
         in_thought = False
+        in_bracket = False
         thought_accumulated = ""
         full_text = ""
         parsed_index = 0
@@ -516,19 +542,27 @@ class GemmaRunner:
                                     }
                                     
                                 # Clean thought buffer of tags to display only thoughts
-                                clean_thought = thought_accumulated
+                                clean_thought = re.sub(r'\[[^\]]*\]', '', thought_accumulated).strip()
                                 yield {"type": "thought_end", "content": clean_thought}
                                 thought_accumulated = ""
                                 parsed_index += len("</thought>")
+                                in_bracket = False
                             else:
                                 char = full_text[parsed_index]
                                 thought_accumulated += char
-                                yield {"type": "thought_delta", "content": char}
+                                if char == "[":
+                                    in_bracket = True
+                                elif char == "]":
+                                    in_bracket = False
+                                else:
+                                    if not in_bracket:
+                                        yield {"type": "thought_delta", "content": char}
                                 parsed_index += 1
                         else:
                             # Look for <thought> tag
                             if full_text[parsed_index:].startswith("<thought>"):
                                 in_thought = True
+                                in_bracket = False
                                 yield {"type": "thought_start", "content": ""}
                                 parsed_index += len("<thought>")
                             # Look for action tag
@@ -557,14 +591,38 @@ class GemmaRunner:
                 if in_thought:
                     if full_text[parsed_index:].startswith("</thought>"):
                         in_thought = False
-                        clean_thought = thought_accumulated
+                        
+                        # Parse emotions and actions out of the thought block if any
+                        emotions = re.findall(r'\[emotion:\s*(\w+),\s*intensity:\s*([0-9.]+)\]', thought_accumulated)
+                        for emo_name, emo_int in emotions:
+                            yield {
+                                "type": "emotion",
+                                "emotion": emo_name,
+                                "intensity": float(emo_int)
+                            }
+                            
+                        actions = re.findall(r'\[action:\s*(\w+)\]', thought_accumulated)
+                        for act_name in actions:
+                            yield {
+                                "type": "action",
+                                "action": act_name
+                            }
+                            
+                        clean_thought = re.sub(r'\[[^\]]*\]', '', thought_accumulated).strip()
                         yield {"type": "thought_end", "content": clean_thought}
                         thought_accumulated = ""
                         parsed_index += len("</thought>")
+                        in_bracket = False
                     else:
                         char = full_text[parsed_index]
                         thought_accumulated += char
-                        yield {"type": "thought_delta", "content": char}
+                        if char == "[":
+                            in_bracket = True
+                        elif char == "]":
+                            in_bracket = False
+                        else:
+                            if not in_bracket:
+                                yield {"type": "thought_delta", "content": char}
                         parsed_index += 1
                 else:
                     yield {"type": "text_delta", "content": full_text[parsed_index]}
@@ -590,7 +648,8 @@ class GemmaRunner:
                         "action": act_name
                     }
                 
-                yield {"type": "thought_end", "content": thought_accumulated}
+                clean_thought = re.sub(r'\[[^\]]*\]', '', thought_accumulated).strip()
+                yield {"type": "thought_end", "content": clean_thought}
         finally:
             self.lock.release()
             if cancel_event:

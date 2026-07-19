@@ -570,10 +570,10 @@ export const Dashboard: React.FC = () => {
     } else {
       addSysLog("[SYS] Offline: simulating ambient daydream thought...");
       const mockThoughts = [
-        "Daydreaming about grid-lined floating cupcakes...",
-        "Evaluating the mathematical geometry of a pixel pancake...",
-        "If a soufflé rises in a 4D space, does it collapse on projection?",
-        "Spices are just codes with different hash functions..."
+        "Sognando ad occhi aperti cupcakes fluttuanti allineati alla griglia...",
+        "Valutando la geometria matematica di una frittella di pixel...",
+        "Se un soufflé lievita in uno spazio quadridimensionale, collassa al momento della proiezione?",
+        "Le spezie sono solo codici con diverse funzioni di hash..."
       ];
       const randomThought = mockThoughts[Math.floor(Math.random() * mockThoughts.length)];
       setThoughtDelta(randomThought);
